@@ -96,7 +96,7 @@ def to_answer(message, name, reply_ms=0.0):
 
 class Resolver:
     def __init__(self, upstream, mode="guard", detector=None, lab=False, host=LOCAL,
-                 on_query_sent=None, forger_address=None, events_path=None,
+                 on_query_sent=None, forger_address=None, on_packet=None, events_path=None,
                  udp_wait_ms=800, tries=3, window_ms=1000, tcp_wait_ms=1000):
         if mode not in ("off", "guard", "always_tcp"):
             raise ValueError(f"unknown mode {mode!r}")
@@ -108,6 +108,7 @@ class Resolver:
         self.upstream, self.mode = tuple(upstream), mode
         self.detector = detector or Detector()
         self.on_query_sent = on_query_sent
+        self.on_packet = on_packet  # only watches: (what, verdict, answer)
         # Accepting the forger's port stands in for a forged source address.
         self.senders = frozenset(tuple(address) for address in addresses)
         self.udp_wait, self.tries = udp_wait_ms / 1000, tries
@@ -173,10 +174,10 @@ class Resolver:
         except OSError:  # no free port, or the system refused to send
             reply = None
         if reply is None:
-            exchange.close()
+            self._finish(site, exchange)
             return Result((), wire.SERVFAIL, "error")
         if self.mode == "off":
-            exchange.close()
+            self._finish(site, exchange)
             self._store(site, reply, "unverified", version)
             return Result(reply.ips, reply.rcode, "udp")
         return self._react(site, version, exchange, reply)
@@ -187,7 +188,7 @@ class Resolver:
         if decision.level == "too_early":
             decision, conflict = self._hold(site, exchange, reply, decision)
         if conflict or decision.level == "high":
-            exchange.close()
+            self._finish(site, exchange)
             return self._answer_by_tcp(site, version, decision, reply)
         self._store(site, reply, "unverified", version)
         self._in_background(self._watch, site, version, exchange, reply, decision)
@@ -228,7 +229,7 @@ class Resolver:
                 self._audit(site, version, reply, decision)), daemon=True)
             audit.start()
         trouble = self._listen(site, exchange, reply, time.perf_counter() + self.window)
-        exchange.close()
+        self._finish(site, exchange)
         if trouble:
             self.cache.remove(site, version)  # at once: the audit may be slow
         if audit:
@@ -240,18 +241,17 @@ class Resolver:
             decision = self._score(site, reply, exchange.wrong)  # count late guesses too
             junk = exchange.rejected - rejected_before >= JUNK_LIMIT
             if decision.level == "normal" and not junk:
-                self._accept_clean(site, version, exchange, reply, decision)
+                self._accept_clean(site, version, reply, decision)
                 return
             audited.append(self._audit(site, version, reply, decision))
         if audited and audited[0]:  # without TCP proof we learn nothing
             self._learn(site, audited[0], reply)
 
-    def _accept_clean(self, site, version, exchange, reply, decision):
+    def _accept_clean(self, site, version, reply, decision):
         self._learn(site, reply, reply)
         marked = self.cache.mark_clean(site, version)
         self._log(site, "window", "nothing odd arrived afterwards",
-                  "clean" if marked else "refused", decision=decision,
-                  rejected=exchange.rejected + exchange.wrong)
+                  "clean" if marked else "refused", decision=decision)
 
     def _listen(self, site, exchange, reply, deadline):
         """Read late replies. They are only compared, never cached."""
@@ -283,7 +283,7 @@ class Resolver:
                else "more wrong guesses arrived after the answer")
         self._log(site, "conflict" if trouble == "conflict" else "late_guesses",
                   "removed the entry", "removed",
-                  decision=decision, reason=why, rejected=exchange.rejected + exchange.wrong)
+                  decision=decision, reason=why)
         answer = self._ask_tcp(site)
         stored = "nothing cached"
         if answer:
@@ -292,6 +292,14 @@ class Resolver:
         changed = answer and answer.differs_from(reply)
         self._log(site, "repair" if changed else "confirm", "asked over TCP again", stored,
                   decision=decision)
+
+    def _finish(self, site, exchange):
+        """Stop listening. Every lookup ends here once, so nothing is counted twice."""
+        exchange.close()
+        count = exchange.rejected + exchange.wrong
+        if count:
+            self._log(site, "rejected", f"threw away {count} replies that did not match", "none",
+                      rejected=count)
 
     # ---------- detector and cache helpers ----------
 
@@ -364,9 +372,14 @@ class Resolver:
         sock = self._open_random_port()
         query = Query(wire.random_case(site), secrets.randbelow(65536), self.senders)
         exchange.tries.append((sock, query, time.perf_counter()))
+        self._show_packet("udp query")
         sock.sendto(wire.build_query(query.txid, query.name), self.upstream)
         if self.on_query_sent:
             self.on_query_sent(query.name, sock.getsockname()[1], query.txid)
+
+    def _show_packet(self, what, verdict="", answer=None):
+        if self.on_packet:
+            self.on_packet(what, verdict, answer)
 
     def _open_random_port(self):
         """Pick the port ourselves: some systems hand ports out in order."""
@@ -401,8 +414,10 @@ class Resolver:
             verdict, message = check_reply(query, data, sender)
             if verdict == "ok" and sock is not exchange.tries[-1][0]:
                 verdict = "wrong_guess"  # it answers an ID we have given up on
+            answer = to_answer(message, site, reply_ms) if verdict == "ok" else None
+            self._show_packet("udp reply", verdict, answer)
             if verdict == "ok":
-                return "ok", to_answer(message, site, reply_ms)
+                return "ok", answer
             if verdict == "wrong_guess":
                 exchange.wrong += 1
                 return "wrong_guess", None
@@ -411,11 +426,15 @@ class Resolver:
     def _ask_tcp(self, site):
         """Much harder to forge blindly than UDP, but it does not prove who answered."""
         query = Query(wire.random_case(site), secrets.randbelow(65536), frozenset([self.upstream]))
+        self._show_packet("tcp query")
         try:
             with socket.create_connection(self.upstream, self.tcp_wait) as sock:
                 wire.send_tcp(sock, wire.build_query(query.txid, query.name))
                 data = wire.recv_tcp(sock, self.tcp_wait)
         except (OSError, wire.WireError):
+            self._show_packet("tcp reply", "failed")
             return None
         verdict, message = check_reply(query, data, self.upstream)
-        return to_answer(message, site) if verdict == "ok" else None
+        answer = to_answer(message, site) if verdict == "ok" else None
+        self._show_packet("tcp reply", verdict, answer)
+        return answer

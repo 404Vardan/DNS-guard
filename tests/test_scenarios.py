@@ -44,6 +44,28 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(self.side("cdn_change", "guard")["level"], "low_confidence")
         self.assertEqual(self.side("site_moved", "guard")["level"], "high")
 
+    def test_every_rejected_packet_is_counted_whatever_happens_next(self):
+        # The flood's correct guess is in the middle, and DNSGuard stops listening there.
+        for event, least in (("flood", 90), ("low_rate", 3)):
+            log = self.side(event, "guard")["log"]
+            self.assertGreaterEqual(sum(row["rejected"] for row in log), least, event)
+            self.assertLessEqual(sum(row["rejected"] for row in log), 200, event)
+
+    def test_packets_are_listed_in_order(self):
+        packets = self.side("neighbour", "guard")["packets"]
+        self.assertEqual([(p["what"], p["label"]) for p in packets][:3],
+                         [("udp query", ""), ("udp reply", "FORGED"), ("udp reply", "REAL")])
+        self.assertEqual([(p["what"], p["label"]) for p in packets][3:],
+                         [("tcp query", ""), ("tcp reply", "REAL")])
+        times = [p["ms"] for p in packets]
+        self.assertEqual(times, sorted(times))
+
+    def test_a_burst_of_wrong_guesses_is_one_line(self):
+        packets = self.side("flood", "guard")["packets"]
+        burst = [p for p in packets if p["verdict"] == "wrong_guess"]
+        self.assertLess(len(packets), 12)
+        self.assertGreater(max(p["count"] for p in burst), 20)
+
     def test_events_can_be_repeated(self):
         again = self.lab.run_event("single")
         self.assertEqual(again["sides"]["guard"]["label"], "REAL")

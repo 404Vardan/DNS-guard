@@ -6,8 +6,6 @@ Each graph is 8.5 cm wide, one column of the paper. Every mark also differs in
 shape, pattern or darkness, so the graphs still work in black and white. No
 result is typed in here.
 """
-import csv
-from collections import defaultdict
 from pathlib import Path
 
 import matplotlib
@@ -16,7 +14,7 @@ matplotlib.use("Agg")  # draw to files, no window
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 
-from simulate import ABLATIONS, ATTACKS, LOSSES, MAIN_SCHEMES, interval
+from simulate import ABLATIONS, ATTACKS, LOSSES, MAIN_SCHEMES, interval, load
 
 HERE = Path(__file__).parent
 RESULTS = HERE / "results"
@@ -42,16 +40,6 @@ plt.rcParams.update({
     "text.color": INK, "grid.color": GRID, "grid.linewidth": 0.5, "hatch.linewidth": 0.7,
     "legend.frameon": False, "legend.fontsize": 7,
 })
-
-
-def load(path):
-    """{(timing, scheme, ...): [one value per seed]}, using every column but seed and value."""
-    values = defaultdict(list)
-    with open(path, encoding="utf-8", newline="") as file:
-        for row in csv.DictReader(file):
-            key = tuple(text for name, text in row.items() if name not in ("seed", "value"))
-            values[key].append(float(row["value"]))
-    return dict(values)
 
 
 def new_figure(height_cm, columns=1):

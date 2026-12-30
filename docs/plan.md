@@ -234,9 +234,9 @@ Seeds run in parallel processes, leaving one core free. Commands: `--quick`, `--
 - [x] Five graphs from S11, 8.5 cm wide, readable in black and white (dataviz skill). Commit.
 
 ### Task 12: `dashboard.py`, `dashboard.html`
-- [ ] Build to S9 with the frontend-design skill. Live counters come from `events.jsonl`; saved results sit in a separate tab.
-- [ ] Click every button with Playwright, take screenshots, restart and check again.
-- [ ] Simplify, review, re-run all tests. Commit. **CHECKPOINT.**
+- [x] Build to S9 with the frontend-design skill. Live counters come from `events.jsonl`; saved results sit in a separate tab.
+- [x] Click every button in the browser, take screenshots, restart and check again.
+- [x] Simplify, review, re-run all tests. Commit. **CHECKPOINT.**
 
 ### Task 13: `make_paper.py`
 - [ ] Open and check every S12 reference. Already confirmed: POPS, DNS-Sensor, Encoder-FFN. Remove any we cannot confirm.

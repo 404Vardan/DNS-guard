@@ -4,8 +4,10 @@ Both sides get their own toy server, forger and cache, and real packets on
 127.0.0.1. Only this file knows which addresses are forged; the resolver and
 the detector are never told.
 """
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from itertools import groupby
 
 from dnsguard.authserver import AuthServer
 from dnsguard.detector import Detector
@@ -59,7 +61,7 @@ class Side:
     """One resolver with its own server and forger."""
 
     def __init__(self, mode, window_ms, events_path):
-        self.moves = 0
+        self.moves, self.started, self.packets = 0, 0.0, []
         warm_up = {f"warm{i}.test": (["10.9.0.1"], 300) for i in range(10)}
         self.server = AuthServer({SHOP: ([REAL_SHOP], 300), VIDEO: (["10.20.0.1"], 300),
                                   BLOG: (["10.40.0.1"], 300), "new-site.test": (["10.5.0.5"], 300),
@@ -70,6 +72,7 @@ class Side:
         self.resolver = Resolver(self.server.address, mode, self.detector, lab=True,
                                  on_query_sent=self.forger.on_query_sent,
                                  forger_address=self.forger.address,
+                                 on_packet=self._note_packet,
                                  window_ms=window_ms, events_path=events_path)
         self._give_history()
         for name in warm_up:  # real lookups, to learn how fast the server is
@@ -86,6 +89,7 @@ class Side:
     def run(self, event):
         self._prepare(event)
         already = len(self.resolver.events)
+        self.packets, self.started = [], time.perf_counter()
         result = self.resolver.resolve(event.site)
         self.resolver.wait_idle()
         decision = result.decision
@@ -98,6 +102,7 @@ class Side:
             "reasons": decision.reasons if decision else ["no checks beyond matching the query"],
             "threshold": self.detector.threshold,
             "log": self.resolver.events[already:],
+            "packets": self._packet_rows(),
             "cache": self._cache_rows(),
         }
 
@@ -114,6 +119,19 @@ class Side:
         self.server.set_mute_udp(silent)
         # A silent attacker has no race to win, so it copies the usual timing.
         self.forger.arm(event.attack, event.forged_ip, SERVER_DELAY_MS if silent else 5)
+
+    def _note_packet(self, what, verdict, answer):
+        ms = (time.perf_counter() - self.started) * 1000
+        self.packets.append((ms, what, verdict, answer.ips if answer else ()))
+
+    def _packet_rows(self):
+        """In order of arrival. A run of wrong guesses becomes one row."""
+        rows = []
+        for (what, verdict, ips), group in groupby(self.packets, key=lambda packet: packet[1:]):
+            times = [packet[0] for packet in group]
+            rows.append({"ms": round(times[0], 1), "what": what, "verdict": verdict, "ips": ips,
+                         "label": label(ips) if verdict == "ok" else "", "count": len(times)})
+        return rows
 
     def _cache_rows(self):
         return [{"site": site, "label": label(entry["ips"]), **entry}

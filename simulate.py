@@ -498,6 +498,16 @@ def save(path, header, rows):
         writer.writerows(rows)
 
 
+def load(path):
+    """{(timing, scheme, ...): [one value per seed]}, using every column but seed and value."""
+    values = defaultdict(list)
+    with open(path, encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            key = tuple(text for name, text in row.items() if name not in ("seed", "value"))
+            values[key].append(float(row["value"]))
+    return dict(values)
+
+
 def interval(values):
     """Mean and half the width of the 95% confidence interval."""
     if len(values) < 2:

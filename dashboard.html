@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNSGuard demo</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --paper: #eaf0f7; --sheet: #ffffff; --ink: #10233f; --soft: #4a5d78; --line: #c3cfdf;
+  --real: #0b6b3a; --real-bg: #dcf3e5; --forged: #b3142a; --forged-bg: #fde3e5; --act: #174f91;
+  --wrong_guesses: #257de0; --new_network: #f47230; --too_fast: #6a4ce2; --ttl_jump: #f2a600;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink);
+  font: 18px/1.45 Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; }
+main, header { max-width: 1500px; margin: 0 auto; padding: 0 28px; }
+h1, h2, h3, p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--act); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+header { display: flex; align-items: baseline; gap: 36px; padding-top: 18px; padding-bottom: 14px; }
+h1 { font-size: 30px; font-weight: 700; }
+[role=tab] { background: none; border: 0; border-bottom: 4px solid transparent; padding: 4px 2px;
+  margin-right: 22px; color: var(--soft); font-size: 20px; }
+[role=tab][aria-selected=true] { color: var(--ink); border-color: var(--act); }
+
+.controls { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: end; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { padding: 0 0 5px; color: var(--soft); font-size: 16px; }
+.controls button { background: var(--sheet); border: 2px solid var(--line); border-radius: 6px;
+  padding: 7px 10px; margin: 0 1px 4px 0; }
+.controls button:hover:enabled { border-color: var(--act); }
+.controls button.chosen { background: var(--act); border-color: var(--act); color: #fff; }
+.controls button:disabled { cursor: wait; opacity: .6; }
+.controls button.chosen:disabled { opacity: 1; }
+#reset { margin-left: auto; background: none; border: 2px solid var(--line); border-radius: 6px; padding: 5px 13px; }
+#reset:hover:enabled { border-color: var(--act); }
+#reset:disabled { cursor: wait; opacity: .6; }
+
+#about { font-size: 21px; padding: 14px 0; min-height: 60px; }
+#about.problem { color: var(--forged); }
+
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.side { background: var(--sheet); border-top: 8px solid var(--soft); padding: 16px 22px 20px; min-width: 0; }
+#guard { border-color: var(--act); }
+.side h2 { font-size: 22px; }
+h3 { font-size: 17px; color: var(--soft); font-weight: 400; margin: 18px 0 6px; }
+.outcome { font-size: 32px; font-weight: 700; line-height: 1.2; margin-top: 4px; }
+.outcome small { display: block; font-size: 18px; font-weight: 400; color: var(--soft); margin-top: 4px; }
+.tag { display: inline-block; font-weight: 700; padding: 0 9px; border-radius: 4px; }
+.REAL { color: var(--real); background: var(--real-bg); }
+.FORGED { color: #fff; background: var(--forged); }
+
+/* The score: signals pile up towards the threshold line. */
+.gauge { position: relative; height: 38px; background: var(--paper); margin: 30px 0 8px; }
+.pile { display: flex; height: 100%; gap: 2px; }
+.pile span { height: 100%; }
+.limit { position: absolute; top: -8px; bottom: -8px; border-left: 4px solid var(--ink); }
+.limit b { position: absolute; bottom: 100%; left: -2px; white-space: nowrap; font-weight: 400; font-size: 16px; }
+.signals { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 2px 14px; font-size: 16px; }
+.signals i { display: inline-block; width: 13px; height: 13px; margin-right: 6px; }
+.signals b { display: block; font-variant-numeric: tabular-nums; }
+.signals .none { color: var(--soft); }
+.why { margin-top: 10px; }
+
+ol { list-style: none; margin: 0; padding: 0; border-left: 4px solid var(--line); }
+li { display: grid; grid-template-columns: 84px 1fr; gap: 12px; padding: 3px 0; }
+li time { text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; }
+
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1px solid var(--line); }
+th { font-weight: 400; color: var(--soft); font-size: 16px; vertical-align: bottom; }
+tbody th { color: var(--ink); font-size: 18px; vertical-align: middle; white-space: nowrap; }
+td { white-space: nowrap; }
+.number { text-align: right; }
+.scroll { overflow-x: auto; }
+.session { background: var(--sheet); margin: 24px 0 36px; padding: 16px 22px 20px; }
+.session h2, #saved h2 { font-size: 22px; }
+.note { color: var(--soft); max-width: 75ch; margin: 4px 0 12px; }
+
+#saved section { background: var(--sheet); padding: 18px 22px 24px; margin-bottom: 24px; }
+#saved tr.ours th { font-weight: 700; }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 30px; align-items: start; }
+figure { margin: 0; }
+figure img { width: 100%; display: block; }
+figcaption { margin-bottom: 8px; }
+
+@media (max-width: 900px) {
+  .sides { grid-template-columns: 1fr; }
+  header { flex-wrap: wrap; gap: 6px 30px; }
+  .signals { grid-template-columns: auto auto; }
+  main, header { padding-left: 16px; padding-right: 16px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>DNSGuard</h1>
+  <div role="tablist" aria-label="Pages">
+    <button role="tab" id="tab-live" aria-controls="live" aria-selected="true">Live demo</button>
+    <button role="tab" id="tab-saved" aria-controls="saved" aria-selected="false">Saved results</button>
+  </div>
+  <button id="reset">Reset demo</button>
+</header>
+
+<main id="live" role="tabpanel" aria-labelledby="tab-live">
+  <div class="controls">
+    <fieldset><legend>Nothing wrong</legend>
+      <button data-event="normal">Normal lookup</button>
+      <button data-event="cdn_change">CDN change</button>
+      <button data-event="site_moved">Site moved</button>
+    </fieldset>
+    <fieldset><legend>Attacks</legend>
+      <button data-event="flood">Flood</button>
+      <button data-event="low_rate">Low-rate</button>
+      <button data-event="single">Single</button>
+      <button data-event="silent">Silent</button>
+      <button data-event="neighbour">Neighbour</button>
+    </fieldset>
+    <fieldset><legend>Try to beat it</legend>
+      <button data-event="silent_new_site">Silent, new site</button>
+      <button data-event="silent_neighbour">Silent neighbour</button>
+    </fieldset>
+  </div>
+  <p id="about" role="status"></p>
+  <div class="sides" id="sides" hidden>
+    <section class="side" id="off"></section>
+    <section class="side" id="guard"></section>
+  </div>
+  <section class="session">
+    <h2>This session</h2>
+    <p class="note">Counted from the event log since the page's program started, or since the last reset.</p>
+    <div class="scroll"><table id="counters"></table></div>
+  </section>
+</main>
+
+<main id="saved" role="tabpanel" aria-labelledby="tab-saved" hidden></main>
+
+<script>
+"use strict";
+const SIDES = { off: "Unprotected resolver", guard: "DNSGuard" };
+const SIGNALS = { wrong_guesses: "Wrong guesses", new_network: "New network", too_fast: "Too fast", ttl_jump: "TTL jump" };
+const LEVELS = {
+  high: "High risk: asked again over TCP before answering.",
+  too_early: "Too early: held for a moment, then answered.",
+  low_confidence: "Low confidence: answered, then checked over TCP in the background.",
+  normal: "Normal: answered at once.",
+};
+const COUNTERS = { lookups: "Lookups", rejected: "Replies rejected", rechecked: "Re-checked first", held: "Held",
+  audited: "Audited", conflicts: "Conflicts", repairs: "Repairs", average_ms: "Average time" };
+const SCHEMES = { no_protection: "No protection", count_rule: "Count rule", any_change: "Any-change rule",
+  hold_on: "Hold-On style", always_tcp: "Always TCP", dnsguard: "DNSGuard" };
+// Why these two reach the user. They are limits of the design, not bugs.
+const BEATEN = {
+  silent_new_site: "Why it got through: DNSGuard has never seen this site, so it has nothing to compare the answer with. " +
+    "It answered, then checked over TCP and repaired the cache.",
+  silent_neighbour: "Why it got through: the forged address is in the site's usual network, the timing is normal, and the real " +
+    "reply never arrived. No signal fired, so the forged record stays until it expires. Signed DNS (DNSSEC) is the stronger fix.",
+};
+
+const $ = (id) => document.getElementById(id);
+function el(tag, className, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children);
+  return node;
+}
+const tag = (label) => el("span", "tag " + label, label);
+
+function packetText(packet) {
+  const list = packet.ips.join(", ");
+  if (packet.what === "udp query") return ["Question sent over UDP"];
+  if (packet.what === "tcp query") return ["Same question sent over TCP"];
+  const way = packet.what === "tcp reply" ? "TCP" : "UDP";
+  if (packet.verdict === "ok") return [packet.label === "NO ANSWER" ? way + " reply: no such name" : tag(packet.label), ` ${way} reply ${list}`];
+  if (packet.verdict === "wrong_guess") return [packet.count === 1 ? "1 reply with a wrong ID, thrown away" : `${packet.count} replies with a wrong ID, thrown away`];
+  if (packet.verdict === "failed") return ["No answer over TCP"];
+  return [`${packet.count} odd replies, thrown away`];
+}
+
+function reaction(side) {
+  if (side.level === "high" || side.source !== "tcp") return LEVELS[side.level];
+  return "Too early: held for a moment. A different answer arrived, so it asked over TCP before answering.";
+}
+
+function gauge(side) {
+  const top = Math.max(1, side.score, side.threshold * 1.25);
+  const pile = el("div", "pile");
+  const names = el("div", "signals");
+  for (const [name, text] of Object.entries(SIGNALS)) {
+    const points = side.points[name] || 0;
+    const swatch = el("i");
+    swatch.style.background = `var(--${name})`;
+    names.append(el("span", points ? "" : "none", swatch, text, el("b", "", points.toFixed(2))));
+    if (!points) continue;
+    const part = el("span");
+    part.style.cssText = `width:${100 * points / top}%;background:var(--${name})`;
+    pile.append(part);
+  }
+  const limit = el("div", "limit", el("b", "", `threshold ${side.threshold}`));
+  limit.style.left = `${100 * side.threshold / top}%`;
+  const box = el("div", "gauge", pile, limit);
+  box.setAttribute("role", "img");
+  box.setAttribute("aria-label", `Score ${side.score.toFixed(2)}, threshold ${side.threshold}`);
+  return [el("h3", "", `Suspicion score ${side.score.toFixed(2)}`), box, names,
+          el("p", "why", `${reaction(side)} Reason: ${side.reasons.join("; ")}.`)];
+}
+
+function showSide(mode, side, event) {
+  const outcome = el("p", "outcome", "The user got ", side.label === "NO ANSWER" ? "no answer" : tag(side.label));
+  outcome.append(el("small", "", `${side.ips.join(", ")} over ${side.source.toUpperCase()} in ${side.elapsed_ms.toFixed(0)} ms`));
+  const parts = [el("h2", "", SIDES[mode]), outcome];
+  if (side.score !== null) parts.push(...gauge(side));
+  else parts.push(el("h3", "", "Suspicion score"), el("p", "", "None. It takes the first reply that matches."));
+  if (mode === "guard" && side.label === "FORGED" && BEATEN[event]) parts.push(el("p", "why", BEATEN[event]));
+
+  const packets = el("ol");
+  for (const packet of side.packets) packets.append(el("li", "", el("time", "", `${packet.ms.toFixed(0)} ms`), el("span", "", ...packetText(packet))));
+  if (mode === "off") packets.append(el("li", "", el("time"), el("span", "", "Stopped listening after the first match")));
+  parts.push(el("h3", "", "Packets, in order"), packets);
+
+  const body = el("tbody");
+  for (const row of side.cache) body.append(el("tr", "", el("td", "", row.site), el("td", "", tag(row.label)), el("td", "", row.ips.join(", ")), el("td", "", row.state)));
+  const head = el("thead", "", el("tr", "", ...["Site", "Record", "Address", "State"].map((t) => el("th", "", t))));
+  parts.push(el("h3", "", "Cache at the end"), el("div", "scroll", el("table", "", head, body)));
+  $(mode).replaceChildren(...parts);
+}
+
+function show(state) {
+  const last = state.last;
+  $("sides").hidden = !last;
+  if (last) for (const mode of Object.keys(SIDES)) showSide(mode, last.sides[mode], last.event);
+  say(last ? `${last.title}, ${last.site}. ${last.about}` : "Choose an event. It runs on both resolvers at once, with real packets on this computer.");
+  for (const button of document.querySelectorAll("[data-event]")) button.classList.toggle("chosen", Boolean(last) && button.dataset.event === last.event);
+
+  const head = el("thead", "", el("tr", "", el("th"), ...Object.values(COUNTERS).map((t) => el("th", "number", t))));
+  const body = el("tbody");
+  for (const [mode, name] of Object.entries(SIDES)) {
+    const values = state.counters[mode];
+    body.append(el("tr", "", el("th", "", name), ...Object.keys(COUNTERS).map((key) =>
+      el("td", "number", key !== "average_ms" ? String(values[key]) : values[key] === null ? "none yet" : `${values[key].toFixed(0)} ms`))));
+  }
+  $("counters").replaceChildren(head, body);
+}
+
+function say(text, problem = false) {
+  $("about").textContent = text;
+  $("about").classList.toggle("problem", problem);
+}
+
+async function ask(path, method = "GET") {
+  let reply;
+  try { reply = await fetch(path, { method }); }
+  catch { throw new Error("The demo program is not running. Start python dashboard.py, then reload this page."); }
+  const data = await reply.json();
+  if (!reply.ok) throw new Error(data.error);
+  return data;
+}
+
+async function act(path, message, chosen) {
+  const buttons = document.querySelectorAll(".controls button, #reset");
+  for (const button of buttons) { button.disabled = true; button.classList.toggle("chosen", button === chosen); }
+  say(message);
+  try { show(await ask(path, "POST")); }
+  catch (error) { say(error.message, true); }
+  for (const button of buttons) button.disabled = false;
+  if (chosen) chosen.focus({ preventScroll: true });
+}
+
+for (const button of document.querySelectorAll("[data-event]")) {
+  button.addEventListener("click", () => act("/api/run/" + button.dataset.event, `Running ${button.textContent.toLowerCase()} on both resolvers…`, button));
+}
+$("reset").addEventListener("click", () => act("/api/reset", "Starting both resolvers again with empty caches…", null));
+
+const range = ([mean, half], unit = "%") => `${mean.toFixed(1)}${unit} ± ${half.toFixed(1)}`;
+function savedTable(saved) {
+  const columns = ["Scheme", "Stopped, early attacker", "Stopped, careful attacker", "Users exposed, early", "Users exposed, careful",
+    "Normal lookups re-checked", "Normal lookups audited", "Mean lookup"];
+  const body = el("tbody");
+  for (const row of saved.schemes) {
+    const { early, careful } = row;
+    const cells = [range(early.stopped), range(careful.stopped), range(early.exposed), range(careful.exposed),
+      row.scheme === "always_tcp" ? "all use TCP" : range(careful.rechecked), range(careful.audited), range(careful.mean_ms, " ms")];
+    body.append(el("tr", row.scheme === "dnsguard" ? "ours" : "", el("th", "", SCHEMES[row.scheme]), ...cells.map((text) => el("td", "number", text))));
+  }
+  return el("div", "scroll", el("table", "", el("thead", "", el("tr", "", ...columns.map((t, i) => el("th", i ? "number" : "", t)))), body));
+}
+
+async function showSaved() {
+  try {
+    const saved = await ask("/api/saved");
+    const speed = saved.speed;
+    const figures = el("div", "figures", ...saved.figures.map(({ src, caption }) => {
+      const image = el("img");
+      image.src = src; image.alt = caption;
+      return el("figure", "", el("figcaption", "", caption), image);
+    }));
+    $("saved").replaceChildren(
+      el("section", "", el("h2", "", "Simulation, 20 seeds"),
+        el("p", "note", `Read from results/main.csv, not from the live demo. Every attack counted here had already won the race. Mean and 95% confidence interval. Threshold ${saved.threshold}, tuned on other seeds.`),
+        savedTable(saved)),
+      el("section", "", el("h2", "", "Speed on real packets"),
+        el("p", "note", "Read from results/latency.csv. Normal lookups only, with the server waiting 20 ms (UDP) or 40 ms (TCP). These are the speeds of a Python prototype."),
+        el("p", "", `Median lookup: no protection ${speed["off median_ms"].toFixed(1)} ms, DNSGuard ${speed["guard median_ms"].toFixed(1)} ms, always TCP ${speed["always_tcp median_ms"].toFixed(1)} ms.`)),
+      el("section", "", el("h2", "", "Graphs"), figures));
+  } catch (error) { $("saved").replaceChildren(el("p", "", error.message)); }
+}
+
+const tabs = ["live", "saved"];
+function openTab(name) {
+  $("reset").hidden = name !== "live";
+  for (const other of tabs) {
+    $(other).hidden = other !== name;
+    $("tab-" + other).setAttribute("aria-selected", String(other === name));
+    $("tab-" + other).tabIndex = other === name ? 0 : -1;
+  }
+  if (name === "saved") showSaved();
+}
+for (const name of tabs) {
+  $("tab-" + name).addEventListener("click", () => openTab(name));
+  $("tab-" + name).addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    const other = tabs[1 - tabs.indexOf(name)];
+    openTab(other); $("tab-" + other).focus();
+  });
+}
+ask("/api/state").then(show).catch((error) => say(error.message, true));
+</script>
+</body>
+</html>

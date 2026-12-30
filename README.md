@@ -41,6 +41,7 @@ The demo runs ten events on two resolvers at once, one unprotected and one with 
 | Command | What it does |
 |---|---|
 | `python demo.py` | Every event on both resolvers, side by side |
+| `python dashboard.py` | The demo page, at http://127.0.0.1:8080 |
 | `python run_tests.py` | All the tests |
 | `python simulate.py --final` | The full simulation, about a minute |
 | `python benchmark.py` | The speed test, under a minute |
@@ -48,6 +49,8 @@ The demo runs ten events on two resolvers at once, one unprotected and one with 
 | `python make_figures.py` | Draws the graphs (needs `matplotlib`) |
 | `python real_check.py --report` | How often DNSGuard would re-check those sites |
 | `python real_check.py` | Logs which addresses 50 well-known sites use, until you press Ctrl+C |
+
+![The demo page during a neighbour attack: the unprotected user gets the forged address, the DNSGuard user gets the real one](docs/assets/dashboard-live.jpg)
 
 ## How it works
 
@@ -159,7 +162,7 @@ DNSGuard added 0.7 ms to the median. Scoring one reply takes about 5 microsecond
 | Speed test | done |
 | Graphs | done |
 | Real-site check | collecting data |
-| Dashboard | next |
+| Dashboard | done |
 | Paper | planned, due 11 January 2027 |
 
 Every number on this page comes from a file in `results/` or from the demo output.
