@@ -35,7 +35,9 @@ def main():
         for name, done in pool.map(run, names):
             lines = done.stderr.strip().splitlines()
             summary = next((line for line in lines if line.startswith("Ran ")), "did not run")
-            print(f"{'ok  ' if done.returncode == 0 else 'FAIL'} {name.removeprefix('tests.'):<34} {summary}")
+            skipped = lines and "skipped" in lines[-1]
+            state = "FAIL" if done.returncode else "skip" if skipped else "ok  "
+            print(f"{state} {name.removeprefix('tests.'):<34} {summary}")
             if done.returncode:
                 failed += 1
                 print(done.stderr)

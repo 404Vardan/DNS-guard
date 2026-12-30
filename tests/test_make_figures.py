@@ -3,9 +3,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import make_figures
+try:
+    import make_figures
+except ImportError:  # matplotlib is optional
+    make_figures = None
 
 
+@unittest.skipUnless(make_figures, "needs matplotlib")
 class Figures(unittest.TestCase):
     def test_values_are_read_by_seed(self):
         with tempfile.TemporaryDirectory() as folder:

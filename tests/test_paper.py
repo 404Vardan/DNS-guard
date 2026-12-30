@@ -5,7 +5,10 @@ import statistics
 import unittest
 from pathlib import Path
 
-import docx
+try:
+    import docx
+except ImportError:  # python-docx is optional
+    docx = None
 
 HERE = Path(__file__).parent.parent
 PAPER = HERE / "paper" / "DNSGuard_Paper.docx"
@@ -22,6 +25,7 @@ def main(timing, scheme, metric, attack="all", file="main.csv", **more):
     return average(file, timing=timing, scheme=scheme, attack=attack, metric=metric, **more)
 
 
+@unittest.skipUnless(docx, "needs python-docx")
 class Paper(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -7,3 +7,6 @@ results/events.jsonl
 
 # Files from sir, kept on our own computers only
 reference/
+
+# Built by make_submission.py
+submission/

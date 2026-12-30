@@ -28,15 +28,37 @@ Asking every question over TCP would stop most blind forgeries, but it makes eve
 
 ## Try it
 
-You need Python 3.11 or newer. There is nothing to install.
+You need Python 3.11 or newer. The resolver, demo, simulation and dashboard need nothing else.
+
+1. Install Python from [python.org](https://www.python.org/downloads/). On Windows, tick **Add python.exe to PATH**.
+2. Get the project: run the two lines below, or unzip the hand-in file and open a terminal in the `DNSGuard` folder.
+
+   ```powershell
+   git clone https://github.com/404Vardan/DNS-guard.git
+   cd DNS-guard
+   ```
+
+3. Run the demo:
+
+   ```powershell
+   python demo.py
+   ```
+
+4. Open the project page, then go to http://127.0.0.1:8080. Press Ctrl+C in the terminal to stop it.
+
+   ```powershell
+   python dashboard.py
+   ```
+
+If Windows says `python` was not found, use `py` instead. If port 8080 is taken, add `--port 8090`.
+
+Only the graphs and the paper need extra libraries. Without them, `run_tests.py` skips those two test groups.
 
 ```powershell
-git clone https://github.com/404Vardan/DNS-guard.git
-cd DNS-guard
-python demo.py
+python -m pip install matplotlib python-docx
 ```
 
-The demo runs ten events on two resolvers at once, one unprotected and one with DNSGuard, using real packets on your own computer. It takes a few seconds and prints the score and the reason for each decision.
+The demo runs ten events on two resolvers at once, one unprotected and one with DNSGuard, using real packets on your own computer. It takes about 10 seconds and prints the score and the reason for each decision.
 
 | Command | What it does |
 |---|---|
@@ -48,8 +70,9 @@ The demo runs ten events on two resolvers at once, one unprotected and one with 
 | `python protocol_checks.py` | Ten pass-or-fail checks on odd replies |
 | `python make_figures.py` | Draws the graphs (needs `matplotlib`) |
 | `python make_paper.py` | Builds the [paper](paper/DNSGuard_Paper.pdf) from `results/` (needs `python-docx`, the IEEE sample file, and Word for the PDF) |
-| `python real_check.py --report` | How often DNSGuard would re-check those sites |
-| `python real_check.py` | Logs which addresses 50 well-known sites use, until you press Ctrl+C |
+| `python real_check.py` | Uses the internet. Logs which addresses 50 well-known sites use, until you press Ctrl+C |
+| `python real_check.py --report` | From that log: how often DNSGuard would re-check those sites |
+| `python make_submission.py` | Packs the last commit into `submission/` |
 
 ![The project page: brass rings spin in front of the cache while forged replies break against them](docs/assets/landing.jpg)
 
@@ -166,9 +189,9 @@ DNSGuard added 0.7 ms to the median. Scoring one reply takes about 5 microsecond
 | Simulation and tuning | done |
 | Speed test | done |
 | Graphs | done |
-| Real-site check | collecting data |
+| Real-site check | first report done, still collecting |
 | Dashboard and 3D project page | done |
-| Paper | planned, due 11 January 2027 |
+| [Paper](paper/DNSGuard_Paper.pdf) | drafted; names and acknowledgment to be added |
 
 Every number on this page comes from a file in `results/` or from the demo output.
 
@@ -186,7 +209,9 @@ dnsguard/
 web/              the 3D project page, with its own copy of Three.js
 tests/            one file per part
 results/          output of our own runs
-docs/plan.md      the full plan and design decisions
+figures/          the graphs
+paper/            the paper, as Word and PDF
+docs/explain.md   what each file does, in simple words
 ```
 
 ## Safety
@@ -197,7 +222,7 @@ Every socket in the lab uses `127.0.0.1`, and the resolver refuses to start with
 
 The project page uses [Three.js](https://threejs.org) (MIT licence) and the [Saira](https://github.com/Omnibus-Type/Saira) typeface (Open Font License). Both are included in `web/` with their licences. The resolver itself uses neither.
 
-None of the single parts is new. The closest work is **POPS** (Afek et al., USENIX Security 2025), which already detects suspicious replies and moves to TCP. We also build on **RFC 5452**, 0x20 letter case (Dagon et al., 2008), **Hold-On** (Duan et al., 2012), **CGuard** (Chau et al., 2018) and **DNS-Sensor** (Yu et al., 2025). Our work is putting these ideas into one small resolver, with a history for each site and a reason for each decision, and measuring what each part adds. Full references will be in the paper.
+None of the single parts is new. The closest work is **POPS** (Afek et al., USENIX Security 2025), which already detects suspicious replies and moves to TCP. We also build on **RFC 5452**, 0x20 letter case (Dagon et al., 2008), **Hold-On** (Duan et al., 2012), **CGuard** (Chau et al., 2018) and **DNS-Sensor** (Yu et al., 2025). Our work is putting these ideas into one small resolver, with a history for each site and a reason for each decision, and measuring what each part adds. The full references are in the [paper](paper/DNSGuard_Paper.pdf).
 
 ---
 
