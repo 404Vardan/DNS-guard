@@ -1,0 +1,11 @@
+check,expected,actual,passed
+wrong ID,"{'shop.test': ('10.1.0.5',)}, conflict: False","{'shop.test': ('10.1.0.5',)}, conflict: False",yes
+wrong source port,"{'shop.test': ('10.1.0.5',)}, conflict: False","{'shop.test': ('10.1.0.5',)}, conflict: False",yes
+"wrong name, type or class","{'shop.test': ('10.1.0.5',)}, conflict: False","{'shop.test': ('10.1.0.5',)}, conflict: False",yes
+wrong letter case,"{'shop.test': ('10.1.0.5',)}, conflict: False","{'shop.test': ('10.1.0.5',)}, conflict: False",yes
+out-of-domain records,"{'shop.test': ('10.1.0.5',)}, conflict: False","{'shop.test': ('10.1.0.5',)}, conflict: False",yes
+identical duplicate,"{'shop.test': ('10.1.0.5',)}, conflict: False","{'shop.test': ('10.1.0.5',)}, conflict: False",yes
+damaged or cut-off packet,"{'shop.test': ('10.1.0.5',)}, conflict: False","{'shop.test': ('10.1.0.5',)}, conflict: False",yes
+reply with no matching query,"{'shop.test': ('10.1.0.5',)}, conflict: False","{'shop.test': ('10.1.0.5',)}, conflict: False",yes
+normal CNAME,"{'www.shop.test': ('10.1.0.5',)}","{'www.shop.test': ('10.1.0.5',)}",yes
+normal no such name,"{'nothing.test': ()}, rcode 3","{'nothing.test': ()}, rcode 3",yes

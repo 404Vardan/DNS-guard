@@ -2,13 +2,14 @@ import json
 import socket
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
 from dnsguard import wire
 from dnsguard.authserver import AuthServer
 from dnsguard.detector import Detector
-from dnsguard.resolver import Resolver
+from dnsguard.resolver import Exchange, Resolver
 
 SITE = "shop.test"
 REAL, FORGED, NEIGHBOUR = "10.1.0.5", "10.66.0.9", "10.1.0.66"
@@ -180,12 +181,14 @@ class Network(ResolverCase):
         result = resolver.resolve(SITE)
         self.assertEqual((result.ips, result.source), ((REAL,), "tcp"))
 
-    def test_endless_junk_cannot_stretch_the_wait(self):
-        def junk(q):
-            bad = wire.build_reply(q.txid, "other.test", [])
-            return [(i / 10, bad, False) for i in range(15000)]
-        resolver = self.start(junk, tries=1, udp_wait_ms=100)
-        self.assertLess(resolver.resolve(SITE).elapsed_ms, 400)
+    def test_nothing_is_read_after_the_deadline(self):
+        # Otherwise a forger could keep a lookup waiting with endless junk.
+        resolver, exchange = self.start(), Exchange()
+        self.addCleanup(exchange.close)
+        resolver._send_query(SITE, exchange)
+        time.sleep(0.15)  # the reply is now waiting in the socket
+        verdict, _ = resolver._receive(SITE, exchange, time.perf_counter() - 0.01)
+        self.assertEqual(verdict, "timeout")
 
     def test_retry_counts_reply_to_old_id_as_wrong_guess(self):
         asked = []
