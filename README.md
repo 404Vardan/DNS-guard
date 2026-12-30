@@ -31,8 +31,8 @@ Asking every question over TCP would stop most blind forgeries, but it makes eve
 You need Python 3.11 or newer. There is nothing to install.
 
 ```powershell
-git clone https://github.com/404Vardan/CN-PBL.git
-cd CN-PBL
+git clone https://github.com/404Vardan/DNS-guard.git
+cd DNS-guard
 python demo.py
 ```
 
