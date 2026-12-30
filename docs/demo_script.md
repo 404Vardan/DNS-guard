@@ -22,10 +22,10 @@ Vardan is Member 1. Put the other names in once the roles are fixed.
 | 0:20 | Member 1 | Go to the second tab | "On the left is a normal resolver. On the right is ours. Every click sends real packets to both, only on this laptop. We assume the attacker already knows the ID and port." |
 | 0:35 | Member 2 | Click **Normal lookup** | "Nothing is wrong, so the score is zero and the user gets the answer straight away." |
 | 0:50 | Member 2 | Click **Single** | "Now one perfect fake. The left side believed it and stored it. Ours saw a network this site never used, and a reply that came too fast. That is above 0.6, so it asked again over TCP and got the real address." |
-| 1:20 | Member 2 | Click **CDN change** | "Real sites change address too. This one often does, so it gets few points. The user is not kept waiting, and we check in the background." |
+| 1:20 | Member 3 | Click **CDN change** | "Real sites change address too. This one often does, so it gets few points. The user is not kept waiting, and we check in the background." |
 | 1:40 | Member 3 | Click **Silent neighbour** | "This attack beats us. The real reply is blocked and the fake comes from the site's own network. Nothing looks wrong, so our cache is poisoned too. We keep it here because it is the truth." |
-| 2:05 | Member 3 | Click the **Saved results** tab | "This is the simulation, not the live demo. We stopped 83.9% of attacks. Counting guesses stopped 16.8%. Only 1.9% of normal lookups had to wait." |
-| 2:35 | Member 3 | Point at Always TCP in the table | "Always using TCP protects better than we do, but the mean lookup took about twice as long." |
+| 2:05 | Member 4 | Click the **Saved results** tab | "This is the simulation, not the live demo. We stopped 83.9% of attacks. Counting guesses stopped 16.8%. Only 1.9% of normal lookups had to wait." |
+| 2:35 | Member 4 | Point at Always TCP in the table | "Always using TCP protects better than we do, but the mean lookup took about twice as long." |
 | 2:50 | Member 1 | Stop | "So a resolver can catch most forged replies and stay fast, but not all of them. For full proof you need DNSSEC. We are ready for questions." |
 
 Wait for each result to appear before you talk about it. The page listens for one second after each lookup, so a click takes a little over a second.

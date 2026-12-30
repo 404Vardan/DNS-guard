@@ -6,7 +6,8 @@
 """
 
 TITLE = "DNSGuard: DNS Cache Poisoning Detection and Repair for Local Resolvers"
-AUTHORS = "[[Author 1 (roll number)]], [[Author 2 (roll number)]], [[Author 3 (roll number)]]"
+AUTHORS = ("[[Author 1 (roll number)]], [[Author 2 (roll number)]], "
+           "[[Author 3 (roll number)]], [[Author 4 (roll number)]]")
 DEPARTMENT = "[[Department name]], Woxsen University, Hyderabad, India"
 EMAILS = "[[email addresses of all authors, in the same order]]"
 

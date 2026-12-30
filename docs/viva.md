@@ -1,10 +1,10 @@
 # 25 viva questions
 
-Vardan is Member 1. Share out the other two parts, and change the split if the team is not three people. Everyone should still be able to answer questions 1, 5, 11, 17 and 25.
+Vardan is Member 1. Decide who takes the other three parts. Everyone should still be able to answer questions 1, 5, 11, 17 and 25.
 
 Say the short answer first. Add the rest only if sir asks for more.
 
-## Member 1 (Vardan): the problem and the design
+## Member 1 (Vardan): the problem and the idea
 
 **1. What is DNS cache poisoning?**
 An attacker gets a resolver to store a wrong address for a name. Until the record expires, every user of that resolver is sent to the wrong place.
@@ -24,6 +24,8 @@ A small resolver that scores each reply, asks again over TCP when the score is h
 **6. What are the four signals?**
 Wrong guesses, a network this site never used, a reply that came too fast, and a TTL far above the usual.
 
+## Member 2: how DNSGuard decides
+
 **7. What happens at each level?**
 Normal: answer now. Low confidence: answer now and audit over TCP in the background. Too early: wait a moment for a second reply. High, 0.6 or more: ask over TCP before answering.
 
@@ -33,8 +35,6 @@ We chose them. They are design choices, not measured facts. Only the threshold w
 **9. What is new in your work?**
 None of the single parts. POPS (2025) already detects suspicion and moves to TCP. We put the ideas into one small resolver, gave each site its own network history, and measured what each part adds.
 
-## Member 2: the code and the lab
-
 **10. How does the detector avoid false alarms on CDNs?**
 The new-network signal gives `1 - novel / n` points. If half of a site's lookups brought a new network, one more change gives only 0.5, which is below the threshold.
 
@@ -43,6 +43,8 @@ In the demo, `shop.test` always used network 10.1. A fake from 10.66 gives about
 
 **12. Why listen for one more second after answering?**
 The real reply often still arrives. Two different answers to one question is strong evidence, so we remove the record and ask over TCP. The late reply itself is never stored.
+
+## Member 3: TCP, the lab and the experiment
 
 **13. Does TCP prove that the answer is real?**
 No. It makes a blind forgery much harder, because the attacker must also guess sequence numbers. An attacker on the network path could still interfere. Only DNSSEC proves who wrote the answer.
@@ -59,10 +61,10 @@ It never receives the word "forged". It sees networks, TTL, time and wrong guess
 **17. Is your forger a real attack tool?**
 No. Our own resolver tells it the port and ID, and it only sends to 127.0.0.1. It stands in for an attacker who already knows them. It cannot attack another machine.
 
-## Member 3: experiments, results and limits
-
 **18. What did the simulation test?**
 30,000 lookups per run, 20 runs, six attack types and two attacker timings. Every counted attack had already won the race. All six schemes got exactly the same packets.
+
+## Member 4: results and limits
 
 **19. What is the main result?**
 DNSGuard stopped 83.9% of the attacks and made 1.9% of normal lookups wait. The rule that only counts guesses stopped 16.8%.
