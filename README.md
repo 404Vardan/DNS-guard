@@ -191,7 +191,7 @@ DNSGuard added 0.7 ms to the median. Scoring one reply takes about 5 microsecond
 | Graphs | done |
 | Real-site check | first report done, still collecting |
 | Dashboard and 3D project page | done |
-| [Paper](paper/DNSGuard_Paper.pdf) | drafted; names and acknowledgment to be added |
+| [Paper](paper/DNSGuard_Paper.pdf) | drafted; names to be added |
 
 Every number on this page comes from a file in `results/` or from the demo output.
 

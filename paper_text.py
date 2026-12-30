@@ -179,7 +179,10 @@ CONCLUSION = [
     "or in a Mininet network.",
 ]
 
-ACKNOWLEDGMENT = "[[AI acknowledgment: wording to be approved by the team]]"
+ACKNOWLEDGMENT = (
+    "We used Claude, an AI assistant made by Anthropic, to help write the program code, run the "
+    "experiments, make the figures and draft this paper. The authors reviewed the work and are "
+    "responsible for its content.")
 
 APPENDIX = [
     "The functions below are copied from dnsguard/detector.py when this paper is built. The full code is at "
