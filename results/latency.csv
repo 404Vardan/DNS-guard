@@ -1,0 +1,16 @@
+mode,metric,value
+off,median_ms,23.288
+off,p95_ms,26.541
+always_tcp,median_ms,45.432
+always_tcp,p95_ms,65.644
+guard,median_ms,23.996
+guard,p95_ms,27.255
+off,lookups,300.000
+off,failed,0.000
+guard,lookups,300.000
+guard,failed,0.000
+always_tcp,lookups,300.000
+always_tcp,failed,0.000
+guard,not_normal,0.000
+guard,microseconds_per_score,5.046
+guard,cached_lookups_per_second,90564.657

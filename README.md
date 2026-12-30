@@ -43,6 +43,7 @@ The demo runs ten events on two resolvers at once, one unprotected and one with 
 | `python demo.py` | Every event on both resolvers, side by side |
 | `python run_tests.py` | All the tests |
 | `python simulate.py --final` | The full simulation, about a minute |
+| `python benchmark.py` | The speed test, under a minute |
 | `python protocol_checks.py` | Ten pass-or-fail checks on odd replies |
 | `python real_check.py` | Logs which addresses 50 well-known sites use, until you press Ctrl+C |
 
@@ -130,6 +131,18 @@ These are simulation results, not measurements of real traffic. Every attack cou
 - **The silent neighbour drags our total down.** DNSGuard stops only 9% of those. Over the other five attacks it stops 99%.
 - **The any-change rule exposes fewer users** to a careful attacker than DNSGuard does, but it re-checks over three times as many normal lookups and leaves more forged records in the cache.
 
+## Speed on real packets
+
+Real UDP and TCP packets on one laptop, 300 normal lookups per mode, none from the cache. The test server waits 20 ms before a UDP answer and 40 ms before a TCP one, to imitate two round trips.
+
+| Mode | Median lookup | 95th percentile |
+|---|---|---|
+| No protection | 23.3 ms | 26.5 ms |
+| **DNSGuard** | 24.0 ms | 27.3 ms |
+| Always TCP | 45.4 ms | 65.6 ms |
+
+DNSGuard added 0.7 ms to the median. Scoring one reply takes about 5 microseconds, and the cache gives about 90,000 answers per second. These are the speeds of a Python prototype, not of a real DNS server. Every site here was already known to DNSGuard and nothing was attacked, so this is its cheapest case.
+
 ## Status
 
 | Part | State |
@@ -137,7 +150,8 @@ These are simulation results, not measurements of real traffic. Every attack cou
 | Resolver, detector, cache and lab forger | built and tested |
 | Terminal demo | built |
 | Simulation and tuning | done |
-| Speed test and graphs | next |
+| Speed test | done |
+| Real-site check and graphs | next |
 | Dashboard | planned |
 | Paper | planned, due 11 January 2027 |
 

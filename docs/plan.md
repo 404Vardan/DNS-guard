@@ -227,7 +227,7 @@ Seeds run in parallel processes, leaving one core free. Commands: `--quick`, `--
 - [ ] Final run on seeds 1-20, loss sweep on 10. Include precision, recall and F1 with the attack share beside them. Commit. **CHECKPOINT.**
 
 ### Task 10: `benchmark.py`
-- [ ] 300 cache-miss lookups per mode, interleaved, after warm-up. Median, 95th percentile, microseconds per score, cached lookups per second. Commit.
+- [x] 300 cache-miss lookups per mode, interleaved, after warm-up. Median, 95th percentile, microseconds per score, cached lookups per second. Commit.
 
 ### Task 11: real-site report and `make_figures.py`
 - [ ] `python real_check.py --report` replays the log with only the new-network signal.
