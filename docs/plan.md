@@ -244,10 +244,10 @@ Seeds run in parallel processes, leaving one core free. Commands: `--quick`, `--
 - [x] Checked on a wide and a narrow screen, with reduced motion, without 3D and without internet.
 
 ### Task 13: `make_paper.py`
-- [ ] Open and check every S12 reference. Already confirmed: POPS, DNS-Sensor, Encoder-FFN. Remove any we cannot confirm.
+- [x] Open and check every S12 reference. Already confirmed: POPS, DNS-Sensor, Encoder-FFN. Remove any we cannot confirm.
 - [ ] Get names, roll numbers, emails, department and the AI acknowledgment wording from the team.
-- [ ] Build from the sample: A4, title block across the page, then two columns. Every number is read from `results/`, and a test compares each with its CSV cell.
-- [ ] Make the PDF with Word and look at every page. **CHECKPOINT.**
+- [x] Build from the sample: A4, title block across the page, then two columns. Every number is read from `results/`, and a test compares each with its CSV cell.
+- [x] Make the PDF with Word and look at every page. **CHECKPOINT.**
 
 ### Task 14: documents and `submission/`
 - [ ] `README.md`, `docs/explain.md`, `docs/viva.md` (25 questions), `docs/demo_script.md` (3 minutes).

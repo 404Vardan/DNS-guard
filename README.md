@@ -47,6 +47,7 @@ The demo runs ten events on two resolvers at once, one unprotected and one with 
 | `python benchmark.py` | The speed test, under a minute |
 | `python protocol_checks.py` | Ten pass-or-fail checks on odd replies |
 | `python make_figures.py` | Draws the graphs (needs `matplotlib`) |
+| `python make_paper.py` | Builds the [paper](paper/DNSGuard_Paper.pdf) from `results/` (needs `python-docx`, the IEEE sample file, and Word for the PDF) |
 | `python real_check.py --report` | How often DNSGuard would re-check those sites |
 | `python real_check.py` | Logs which addresses 50 well-known sites use, until you press Ctrl+C |
 
