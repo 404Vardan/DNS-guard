@@ -41,10 +41,10 @@
 - Late wrong guesses, or 5 or more junk packets, in the listening second cause an audit before the entry is marked clean.
 - A conflicting entry is removed at once, before a slow audit ends.
 - The simulation must copy all three rules.
+- "No such name" for a site with history is low confidence, so it is audited. (Not simulated: no such attack is in the list.)
 
 ### Known limits found so far (for the paper)
 - A silent neighbour gives no signal.
-- **Open question for the team:** a forged "no such name" for a known site also gives no signal, and blocks the site for up to 30 s.
 - A site that moves, on a server without TCP, gets errors, because the re-check cannot succeed.
 - An attacker who knows the IDs can send the *correct* address very early. TCP confirms it, so the timing signal learns a very fast time and stops helping for that server.
 

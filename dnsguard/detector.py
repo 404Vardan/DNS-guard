@@ -72,7 +72,11 @@ class Detector:
         reasons = [f"{REASONS[name]} ({value:.2f})" for name, value in points.items() if value]
         if not reasons and memory.lookups < KNOWN_AFTER:
             reasons = ["too little history for this site"]
-        level = self._level(total, early and self.hold, memory.lookups)
+        vanished = memory.lookups > 0 and not networks
+        if vanished:
+            reasons.append("a known site suddenly does not exist")
+        unsure = vanished or memory.lookups < KNOWN_AFTER
+        level = self._level(total, early and self.hold, unsure)
         return Decision(total, points, reasons or ["nothing unusual"], level)
 
     def _too_early(self, server, reply_ms):
@@ -85,12 +89,12 @@ class Detector:
         # A site that keeps changing networks gets few points for one more.
         return 1 - memory.novel / memory.lookups
 
-    def _level(self, total, early, lookups):
+    def _level(self, total, early, unsure):
         if total >= self.threshold - 1e-9:  # allow for rounding of 0.1 steps
             return "high"
         if early:
             return "too_early"
-        if lookups < KNOWN_AFTER or total >= LOW_CONFIDENCE:
+        if unsure or total >= LOW_CONFIDENCE:
             return "low_confidence"
         return "normal"
 

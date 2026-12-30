@@ -88,6 +88,11 @@ class Levels(unittest.TestCase):
     def test_one_wrong_guess_is_low_confidence(self):
         self.assertEqual(score(trained(), wrong=1).level, "low_confidence")
 
+    def test_known_site_that_suddenly_does_not_exist_is_low_confidence(self):
+        decision = score(trained(), networks=())
+        self.assertEqual((decision.score, decision.level), (0, "low_confidence"))
+        self.assertEqual(decision.reasons, ["a known site suddenly does not exist"])
+
     def test_too_early_and_high_order(self):
         self.assertEqual(score(trained(threshold=0.6), reply_ms=1).level, "too_early")
         self.assertEqual(score(trained(threshold=0.5), reply_ms=1).level, "high")

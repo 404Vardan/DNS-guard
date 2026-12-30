@@ -84,6 +84,13 @@ class RiskLevels(ResolverCase):
         self.assertEqual(audit["cache_result"], "replaced")
         self.assertNotIn("attack", json.dumps(resolver.events))
 
+    def test_forged_no_such_name_for_a_known_site_is_repaired(self):
+        resolver = self.start(lambda q: [
+            (USUAL_MS, wire.build_reply(q.txid, q.qname, [], wire.NXDOMAIN), False)])
+        self.assertEqual(resolver.resolve(SITE).rcode, wire.NXDOMAIN)
+        resolver.wait_idle()
+        self.assertEqual(self.cached(resolver), ((REAL,), "verified"))
+
     def test_failed_audit_leaves_entry_unverified(self):
         resolver = self.start(known=0, tcp=False)
         resolver.resolve(SITE)

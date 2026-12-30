@@ -104,7 +104,7 @@ The last row beats us. The real reply is blocked and the forged address sits in 
 
 Some other limits matter too:
 
-- A forged "no such name" for a known site gives no signal either, and blocks that site for up to 30 seconds.
+- A forged "no such name" for a known site reaches the user. The audit then repairs the cache.
 - If a server has no TCP, DNSGuard cannot check its answers, so a site that really moves there gives errors.
 - TCP makes blind forgery much harder, but it does not prove who answered. Only DNSSEC does that.
 - An attacker on the network path can interfere with TCP as well.
