@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "rewrites": [
+    { "source": "/", "destination": "/web/index.html" },
+    { "source": "/real", "destination": "/web/real.html" },
+    { "source": "/demo", "destination": "/dashboard.html" },
+    { "source": "/api/:path*", "destination": "/api/index?path=:path*" }
+  ],
+  "functions": {
+    "api/index.py": { "maxDuration": 30, "excludeFiles": "{docs,figures,paper,tests,web}/**" }
+  }
+}

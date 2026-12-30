@@ -233,7 +233,7 @@ function show(state) {
   const last = state.last;
   $("sides").hidden = !last;
   if (last) for (const mode of Object.keys(SIDES)) showSide(mode, last.sides[mode], last.event);
-  say(last ? `${last.title}, ${last.site}. ${last.about}` : "Choose an event. It runs on both resolvers at once, with real packets on this computer.");
+  say(last ? `${last.title}, ${last.site}. ${last.about}` : "Choose an event. It runs on both resolvers at once, with real packets on one computer.");
   for (const button of document.querySelectorAll("[data-event]")) button.classList.toggle("chosen", Boolean(last) && button.dataset.event === last.event);
 
   const head = el("thead", "", el("tr", "", el("th"), ...Object.values(COUNTERS).map((t) => el("th", "number", t))));
@@ -254,7 +254,7 @@ function say(text, problem = false) {
 async function ask(path, method = "GET") {
   let reply;
   try { reply = await fetch(path, { method }); }
-  catch { throw new Error("The demo program is not running. Start python dashboard.py, then reload this page."); }
+  catch { throw new Error("The server did not answer. On your own computer, start python dashboard.py, then reload this page."); }
   const data = await reply.json();
   if (!reply.ok) throw new Error(data.error);
   return data;

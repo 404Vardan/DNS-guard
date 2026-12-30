@@ -38,7 +38,7 @@ function say(place, words, bad = false) { $(place).textContent = words; $(place)
 async function post(path, body) {
   let reply;
   try { reply = await fetch(path, { method: "POST", body: JSON.stringify(body) }); }
-  catch { throw new Error("The program is not running. Start python dashboard.py, then reload this page."); }
+  catch { throw new Error("The server did not answer. On your own computer, start python dashboard.py, then reload this page."); }
   const found = await reply.json();
   if (!reply.ok) throw new Error(found.error);
   return found;
@@ -143,7 +143,7 @@ $("random").addEventListener("click", async () => {
     const sites = await (await fetch("/api/sites")).json(), others = sites.filter((site) => site !== current);
     $("site").value = others[Math.floor(Math.random() * others.length)];
     ask($("site").value);
-  } catch { say("status", "The program is not running. Start python dashboard.py, then reload this page.", true); }
+  } catch { say("status", "The server did not answer. On your own computer, start python dashboard.py, then reload this page.", true); }
 });
 for (const button of document.querySelectorAll(".attacks button")) { button.setAttribute("aria-pressed", "false"); button.addEventListener("click", () => attack(button)); }
 startScene().catch((error) => { console.warn("3D is off:", error.message); document.body.classList.add("flat"); });

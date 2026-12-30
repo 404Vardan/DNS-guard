@@ -86,10 +86,10 @@ def saved_results():
 class Dashboard:
     """The lab behind the page. One event runs at a time."""
 
-    def __init__(self, events_path, window_ms):
+    def __init__(self, events_path, window_ms, memory=MEMORY):
         self.events_path, self.window_ms = Path(events_path), window_ms
         self.busy, self.last = threading.Lock(), None
-        self.guard = Guard(memory=MEMORY)  # goes online only when a real site is asked for
+        self.guard = Guard(memory=memory)  # goes online only when a real site is asked for
         self._new_lab()
 
     def _new_lab(self):
@@ -159,8 +159,9 @@ class Handler(BaseHTTPRequestHandler):
             site = clean_name(asked["site"])
             if self.path == "/api/ask":
                 return self._send_json(dashboard.guard.ask(site, bool(asked.get("fresh"))))
-            name, ips = asked["event"], dashboard.guard.answers.get(site)
-            if name not in SITE_EVENTS or not ips:
+            name = asked["event"]
+            ips = self._known_ips(site) if name in SITE_EVENTS else None
+            if not ips:
                 raise ValueError
         except GuardError as problem:
             return self._send_json({"error": str(problem)}, 400)
@@ -173,6 +174,9 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             dashboard.busy.release()
         self._send_json(result)
+
+    def _known_ips(self, site):
+        return self.server.dashboard.guard.answers.get(site)
 
     def _from_this_page(self):
         """Refuse other websites that try to use our page through the browser."""

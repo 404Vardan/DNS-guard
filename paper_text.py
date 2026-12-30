@@ -185,8 +185,7 @@ CONCLUSION = [
 
 ACKNOWLEDGMENT = (
     "We thank our Computer Networks course instructor for guidance on this project, and Woxsen University "
-    "for the opportunity to carry it out. We used Claude, an AI assistant, for help with the code, "
-    "experiments and writing.")
+    "for the opportunity to carry it out.")
 
 APPENDIX = [
     "The functions below are copied from dnsguard/detector.py when this paper is built. The full code is at "

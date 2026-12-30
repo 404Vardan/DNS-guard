@@ -86,7 +86,7 @@ async function attack(button) {
     if (scene && !calm) await new Promise((done) => { $("verdict").textContent = "Replaying what DNSGuard saw…"; scene.replay(guard, null, done); });
     showVerdict(off, guard, state.last);
   } catch (error) {
-    $("verdict").textContent = error instanceof TypeError ? "The demo program is not running. Start python dashboard.py, then reload this page." : error.message;
+    $("verdict").textContent = error instanceof TypeError ? "The server did not answer. On your own computer, start python dashboard.py, then reload this page." : error.message;
   }
   for (const other of buttons) other.disabled = false;
   button.focus({ preventScroll: true });

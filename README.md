@@ -67,6 +67,7 @@ The demo runs ten events on two resolvers at once, one unprotected and one with 
 | `python guard.py wikipedia.org` | Uses the internet. DNSGuard looks up any real site and explains its decision |
 | `python guard.py --random 10` | The same for ten random well-known sites |
 | `python guard.py --serve` | A real DNS server for programs on this computer, on port 53. Try `nslookup wikipedia.org 127.0.0.1` in a second terminal |
+| `vercel.json`, `api/index.py` | The same pages online, at https://dns-guard-zeta.vercel.app |
 | `python live_check.py` | Uses the internet. Measures DNSGuard on 50 real sites, about 12 minutes |
 | `python run_tests.py` | All the tests |
 | `python simulate.py --final` | The full simulation, about a minute |
