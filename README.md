@@ -78,9 +78,9 @@ The demo runs ten events on two resolvers at once, one unprotected and one with 
 | `python real_check.py --report` | From that log: how often DNSGuard would re-check those sites |
 | `python make_submission.py` | Packs the last commit into `submission/` |
 
-![The project page: four brass rings, one per signal, score a fake reply at 1.45 before it can reach the cache](docs/assets/landing.jpg)
+![The project page: brass rings spin in front of the cache while forged replies break against them](docs/assets/landing.jpg)
 
-On the project page you can attack the resolver yourself. Each button sends real packets on your computer, and the 3D model then shows what happened, step by step. It works without internet.
+On the project page you can attack the resolver yourself. Each button sends real packets on your computer, and the 3D scene replays them 12 times slower. It works without internet.
 
 At http://127.0.0.1:8080/real you can type any real website. DNSGuard asks a real DNS server, scores the reply and shows its decision. You can then attack a copy of that address inside the lab.
 

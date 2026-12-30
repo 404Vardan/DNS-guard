@@ -3,19 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DNSGuard: a DNS resolver that checks replies</title>
+<title>DNSGuard: catch the forged reply before it sticks</title>
 <meta name="description" content="DNSGuard is a small DNS resolver that scores every reply, checks the suspicious ones again over TCP and repairs its cache.">
-<meta name="theme-color" content="#15100c">
+<meta name="theme-color" content="#150d09">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/web/landing.css">
 </head>
 <body>
 <a class="skip" href="#lab">Skip to the live attack</a>
 <canvas id="scene" aria-hidden="true"></canvas>
-<div id="shade" aria-hidden="true"></div>
 <div id="names" aria-hidden="true">
-  <span data-name="user">Your laptop</span><span data-name="cache">Cache</span><span data-name="gate">DNSGuard</span>
-  <span data-name="server">Real DNS server</span><span data-name="forger">Attacker</span>
+  <span data-name="cache">Cache</span><span data-name="gate">DNSGuard</span>
+  <span data-name="server">Real server</span><span data-name="forger">Forger</span>
 </div>
 
 <header class="top">
@@ -32,34 +31,34 @@
 <main>
 <div id="film">
   <section class="beat" id="top">
-    <h1>DNSGuard checks DNS replies before saving them</h1>
-    <p>DNS turns a website name into an address. If a fake address is saved, every later visitor goes to the wrong place.</p>
-    <p class="actions"><a class="button" href="/real">Try any real website</a> <a class="button quiet" href="#lab">Attack the model</a></p>
+    <h1>Catch the<br>forged reply<br>before it sticks.</h1>
+    <p>DNSGuard is a small DNS resolver. It scores every reply, checks the suspicious ones again, and keeps its cache clean.</p>
+    <p class="actions"><a class="button" href="/real">Try any real website</a> <a class="button quiet" href="#lab">Attack it yourself</a></p>
   </section>
   <section class="beat">
-    <h2>Your laptop asks for an address</h2>
-    <p>The name is not saved yet, so DNSGuard passes the question to the real DNS server.</p>
+    <h2>Every visit starts<br>with a question.</h2>
+    <p>“Where is this site?” The question leaves in one small packet, and an ordinary resolver takes the first reply that matches.</p>
   </section>
   <section class="beat">
-    <h2>An attacker replies first</h2>
-    <p>The fake reply matches the question. An ordinary resolver would accept it and save the attacker’s address.</p>
+    <h2>A forger<br>answers first.</h2>
+    <p>If the fake reply matches, it is saved. Everyone who asks after that is sent to the wrong place.</p>
   </section>
   <section class="beat">
-    <h2>DNSGuard scores the reply</h2>
-    <p>This site has never used that network, and the reply came too fast. The score is 1.45, and the limit is 0.6.</p>
+    <h2>DNSGuard<br>weighs the reply.</h2>
+    <p>Wrong guesses, a strange network, odd speed, a sudden long lifetime. Each one adds to a single score.</p>
   </section>
   <section class="beat">
-    <h2>It asks again over TCP</h2>
-    <p>TCP is much harder to fake without seeing the traffic. The laptop waits until this check is done.</p>
+    <h2>Too suspicious?<br>It asks again.</h2>
+    <p>This time over TCP, which is much harder to forge blindly. The user gets no answer until the check is done.</p>
   </section>
   <section class="beat">
-    <h2>Only the real address is saved</h2>
-    <p>The fake goes into the tray. Your laptop and every later visitor get the real address.</p>
+    <h2>The real<br>address goes in.</h2>
+    <p>The forged one is dropped. The cache now holds the answer that TCP confirmed.</p>
   </section>
   <section class="beat lab" id="lab" aria-labelledby="lab-title">
     <div class="console">
-      <h2 id="lab-title">Attack the model</h2>
-      <p id="lab-note">Each button sends real packets between programs on this computer. The model then shows what happened, step by step.</p>
+      <h2 id="lab-title">Your turn. Attack it.</h2>
+      <p id="lab-note">Each button sends real packets between programs on this computer. The scene then replays them 12 times slower.</p>
       <div class="attacks">
         <button data-event="flood">Flood it</button>
         <button data-event="single">One perfect fake</button>
@@ -138,7 +137,7 @@
   <section class="wrap built" id="built">
     <h2>Run it on your own computer</h2>
     <div>
-      <p class="lead">The resolver is plain Python with no extra packages. Attack packets stay on your own machine.</p>
+      <p class="lead">The resolver is plain Python with no extra packages. Every lab packet stays on your own machine.</p>
       <pre tabindex="0"><code>git clone https://github.com/404Vardan/DNS-guard.git
 cd DNS-guard
 python dashboard.py</code></pre>
@@ -148,7 +147,7 @@ python dashboard.py</code></pre>
 </div>
 
 <section id="finale">
-  <h2>See every packet</h2>
+  <h2>See every packet for yourself.</h2>
   <p class="actions"><a class="button" href="/demo">Open the full demo</a></p>
   <footer>Team 10, Computer Networks project, Woxsen University</footer>
 </section>

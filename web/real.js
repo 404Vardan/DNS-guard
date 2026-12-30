@@ -2,12 +2,13 @@
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SIGNALS = { wrong_guesses: "Wrong guesses before it", new_network: "Network never seen for this site", too_fast: "Much faster than this server usually is", ttl_jump: "Wants to stay in the cache far longer" };
-let scene = null, current = null;
+let notes = null, scene = null, current = null;
 
 async function startScene() {
   if (!document.createElement("canvas").getContext("webgl2")) throw new Error("no WebGL");
-  const { createScene } = await import("./scene.js");
-  scene = createScene($("scene"), { calm, lift: 0 });
+  const { createScene, showNotes } = await import("./scene.js");
+  notes = showNotes;
+  scene = createScene($("scene"), { calm });
   scene.setStory(6, true);
   addEventListener("resize", () => scene.resize());
   addEventListener("pointermove", (event) => scene.setPointer(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2));
@@ -27,6 +28,7 @@ function placeNames() {
     label.style.opacity = seen && scrollY < 20 && x > 20 && x < innerWidth - 60 && y > roof - 4 && y < floor ? 1 : 0;
     label.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
   }
+  notes(scene, $("names"), top, (x, y) => scrollY < 20 && y > roof && y < floor && x > 60 && x < innerWidth - 60);
 }
 
 function lock(on) { for (const button of document.querySelectorAll("main button")) button.disabled = on; }
@@ -42,7 +44,7 @@ async function post(path, body) {
   return found;
 }
 
-const play = (side, site) => scene && !calm && (side.packets.length || side.source === "cache") ? new Promise((done) => scene.replay(side, site, done)) : Promise.resolve();
+const play = (side) => scene && !calm && side.packets.length ? new Promise((done) => scene.replay(side, null, done)) : Promise.resolve();
 
 // ---------- a real lookup ----------
 
@@ -55,7 +57,7 @@ async function ask(site, fresh = false) {
   try {
     const found = await post("/api/ask", { site, fresh });
     say("status", `${found.server} replied. Replaying the packets slowly…`);
-    await play(found, found.site);
+    await play(found);
     showLookup(found);
     $("result").scrollIntoView({ behavior: calm ? "auto" : "smooth" });
   } catch (problem) { say("status", problem.message, true); }
@@ -111,7 +113,7 @@ async function attack(button) {
     const found = await post("/api/attack", { site: current, event: button.value });
     say("verdict", "Replaying what DNSGuard saw…");
     scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
-    await play(found.sides.guard, found.site);
+    await play(found.sides.guard);
     showAttack(found);
     document.querySelector(".attack").scrollIntoView({ block: "end", behavior: calm ? "auto" : "smooth" });
   } catch (problem) { say("verdict", problem.message); }
