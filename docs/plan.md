@@ -254,4 +254,3 @@ Seeds run in parallel processes, leaving one core free. Commands: `--quick`, `--
 - [x] Build `submission/` without `MASTER_PROMPT.md`, unzip it in a clean folder and run it (30 Dec, bare Python, all passed).
 - [ ] After the names are in: build it again. A teammate unzips and runs it on a second laptop.
 - [x] Go through S13 line by line. Still open: roll numbers, second laptop.
-- [ ] The quiz.

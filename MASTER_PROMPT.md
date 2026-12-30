@@ -324,7 +324,7 @@ If time runs short, cut in this order: throughput, packet-loss sweep, dashboard 
 
 **Phase 6, paper.** Section 12. **CHECKPOINT:** show the PDF pages.
 
-**Phase 7, understanding.** README with run steps for Windows. `docs/explain.md`: each file in simple words. `docs/viva.md`: 25 likely questions with short answers, split between team members. `docs/demo_script.md`: a 3-minute demo with who says what. Then quiz me one question at a time.
+**Phase 7, understanding.** README with run steps for Windows. `docs/explain.md`: each file in simple words. `docs/viva.md`: 25 likely questions with short answers, split between team members. `docs/demo_script.md`: a 3-minute demo with who says what.
 
 ---
 
