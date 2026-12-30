@@ -94,5 +94,41 @@ class RealCheckTest(unittest.TestCase):
         self.assertNotIn("resolver import", source)
 
 
+class ReportTest(unittest.TestCase):
+    def replay(self, *answers, site="a.example"):
+        return real_check.replay([{"time": f"2027-01-01T0{i}:00:00", "site": site,
+                                   "addresses": a, "error": "" if a else "no network"}
+                                  for i, a in enumerate(answers)])
+
+    def test_a_steady_site_is_never_rechecked(self):
+        report = self.replay(*["10.1.0.5"] * 6)
+        self.assertEqual((report["answered"], report["judged"], report["rechecked"]), (6, 3, 0))
+
+    def test_a_move_after_three_lookups_is_rechecked_once(self):
+        report = self.replay(*["10.1.0.5"] * 4, "10.2.0.5", "10.2.0.5")
+        self.assertEqual((report["rechecked"], report["sites"]), (1, {"a.example": 1}))
+
+    def test_a_site_that_keeps_moving_soon_stops_being_rechecked(self):
+        report = self.replay(*[f"10.{i}.0.5" for i in range(9)])
+        self.assertEqual(report["rechecked"], 0)
+
+    def test_failures_are_counted_and_teach_nothing(self):
+        report = self.replay("10.1.0.5", "", "10.1.0.5", "")
+        self.assertEqual((report["answered"], report["failed"], report["judged"]), (2, 2, 0))
+
+    def test_only_the_new_network_signal_is_on(self):
+        with mock.patch.object(real_check, "Detector", wraps=real_check.Detector) as made:
+            self.replay("10.1.0.5")
+        self.assertEqual(made.call_args.kwargs["signals"], ("new_network",))
+
+    def test_report_skips_a_half_written_last_line_and_leaves_the_log_alone(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "real_check.csv"
+            text = "time,site,addresses,error\n2027-01-01T00:00:00,a.example,10.1.0.5,\n2027-01-01T00:10"
+            log.write_text(text, encoding="utf-8")
+            self.assertEqual(len(real_check.read_log(log)), 1)
+            self.assertEqual(log.read_text(encoding="utf-8"), text)
+
+
 if __name__ == "__main__":
     unittest.main()

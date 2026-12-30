@@ -230,8 +230,8 @@ Seeds run in parallel processes, leaving one core free. Commands: `--quick`, `--
 - [x] 300 cache-miss lookups per mode, interleaved, after warm-up. Median, 95th percentile, microseconds per score, cached lookups per second. Commit.
 
 ### Task 11: real-site report and `make_figures.py`
-- [ ] `python real_check.py --report` replays the log with only the new-network signal.
-- [ ] Five graphs from S11, 8.5 cm wide, readable in black and white (dataviz skill). Commit.
+- [x] `python real_check.py --report` replays the log with only the new-network signal.
+- [x] Five graphs from S11, 8.5 cm wide, readable in black and white (dataviz skill). Commit.
 
 ### Task 12: `dashboard.py`, `dashboard.html`
 - [ ] Build to S9 with the frontend-design skill. Live counters come from `events.jsonl`; saved results sit in a separate tab.

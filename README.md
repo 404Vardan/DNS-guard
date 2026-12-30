@@ -45,6 +45,8 @@ The demo runs ten events on two resolvers at once, one unprotected and one with 
 | `python simulate.py --final` | The full simulation, about a minute |
 | `python benchmark.py` | The speed test, under a minute |
 | `python protocol_checks.py` | Ten pass-or-fail checks on odd replies |
+| `python make_figures.py` | Draws the graphs (needs `matplotlib`) |
+| `python real_check.py --report` | How often DNSGuard would re-check those sites |
 | `python real_check.py` | Logs which addresses 50 well-known sites use, until you press Ctrl+C |
 
 ## How it works
@@ -131,6 +133,10 @@ These are simulation results, not measurements of real traffic. Every attack cou
 - **The silent neighbour drags our total down.** DNSGuard stops only 9% of those. Over the other five attacks it stops 99%.
 - **The any-change rule exposes fewer users** to a careful attacker than DNSGuard does, but it re-checks over three times as many normal lookups and leaves more forged records in the cache.
 
+![Attacks stopped by type and scheme](figures/1_attacks_by_type.png)
+
+The other graphs are in [`figures/`](figures).
+
 ## Speed on real packets
 
 Real UDP and TCP packets on one laptop, 300 normal lookups per mode, none from the cache. The test server waits 20 ms before a UDP answer and 40 ms before a TCP one, to imitate two round trips.
@@ -151,8 +157,9 @@ DNSGuard added 0.7 ms to the median. Scoring one reply takes about 5 microsecond
 | Terminal demo | built |
 | Simulation and tuning | done |
 | Speed test | done |
-| Real-site check and graphs | next |
-| Dashboard | planned |
+| Graphs | done |
+| Real-site check | collecting data |
+| Dashboard | next |
 | Paper | planned, due 11 January 2027 |
 
 Every number on this page comes from a file in `results/` or from the demo output.
