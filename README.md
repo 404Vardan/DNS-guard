@@ -79,7 +79,7 @@ The demo runs ten events on two resolvers at once, one unprotected and one with 
 | `python real_check.py --report` | From that log: how often DNSGuard would re-check those sites |
 | `python make_submission.py` | Packs the last commit into `submission/` |
 
-![The project page: brass rings spin in front of the cache while forged replies break against them](docs/assets/landing.jpg)
+![The project page: hundreds of threads run through a cube of four layers into the cache, and the red ones stop at the cube](docs/assets/landing.jpg)
 
 On the project page you can attack the resolver yourself. Each button sends real packets on your computer, and the 3D scene replays them 12 times slower. It works without internet.
 

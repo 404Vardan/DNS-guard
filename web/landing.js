@@ -17,7 +17,7 @@ async function startScene() {
   window.dnsguardScene = scene;
   addEventListener("resize", () => { scene.resize(); follow(); });
   addEventListener("pointermove", (event) => scene.setPointer(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2));
-  // Click the opening scene to throw a fake at the rings yourself.
+  // Click the opening scene to throw a fake at the cube yourself.
   $("top").addEventListener("pointerdown", (event) => { if (!event.target.closest("a")) scene.fire(); });
   scene.setStory(chapter(), true);
   let last = performance.now();
