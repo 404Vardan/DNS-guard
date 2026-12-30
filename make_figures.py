@@ -20,7 +20,7 @@ HERE = Path(__file__).parent
 RESULTS = HERE / "results"
 WIDTH, DPI = 8.5 / 2.54, 300
 INK, MUTED, GRID = "#191919", "#555555", "#dddddd"
-DARK, LIGHT = "#174f91", "#f2a35e"  # far apart in darkness as well as in colour
+DARK, LIGHT = "#7a3b0c", "#f0b440"  # far apart in darkness as well as in colour
 
 NAMES = {"no_protection": "No protection", "count_rule": "Count rule",
          "any_change": "Any-change rule", "hold_on": "Hold-On style",
@@ -55,7 +55,7 @@ def attacks_by_type(data):
     table = [[interval(data[timing, scheme, attack, "stopped"])[0] for attack in ATTACKS]
              for _, scheme, timing in rows]
     figure, ((axes,),) = new_figure(6.4)
-    shades = LinearSegmentedColormap.from_list("blue", ["#ffffff", "#9dc3ee", DARK])
+    shades = LinearSegmentedColormap.from_list("amber", ["#ffffff", "#f0c070", DARK])
     axes.imshow(table, cmap=shades, vmin=0, vmax=100, aspect="auto")
     for y, line in enumerate(table):
         for x, value in enumerate(line):

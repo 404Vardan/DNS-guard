@@ -7,10 +7,10 @@
 
 <br>
 
-![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat-square&logo=python&logoColor=white)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-7a3b0c?style=flat-square&logo=python&logoColor=white)
 ![Core: standard library only](https://img.shields.io/badge/core-standard%20library%20only-3ddc97?style=flat-square)
 ![Lab: 127.0.0.1 only](https://img.shields.io/badge/lab-127.0.0.1%20only-ffc857?style=flat-square)
-![Windows, macOS, Linux](https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS%20%7C%20Linux-6ea8ff?style=flat-square)
+![Windows, macOS, Linux](https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS%20%7C%20Linux-ff9d1f?style=flat-square)
 
 **A small DNS resolver that spots forged answers and asks again before trusting them.**
 
@@ -41,7 +41,7 @@ The demo runs ten events on two resolvers at once, one unprotected and one with 
 | Command | What it does |
 |---|---|
 | `python demo.py` | Every event on both resolvers, side by side |
-| `python dashboard.py` | The demo page, at http://127.0.0.1:8080 |
+| `python dashboard.py` | The 3D project page at http://127.0.0.1:8080, and the full demo at http://127.0.0.1:8080/demo |
 | `python run_tests.py` | All the tests |
 | `python simulate.py --final` | The full simulation, about a minute |
 | `python benchmark.py` | The speed test, under a minute |
@@ -49,6 +49,10 @@ The demo runs ten events on two resolvers at once, one unprotected and one with 
 | `python make_figures.py` | Draws the graphs (needs `matplotlib`) |
 | `python real_check.py --report` | How often DNSGuard would re-check those sites |
 | `python real_check.py` | Logs which addresses 50 well-known sites use, until you press Ctrl+C |
+
+![The project page: brass rings spin in front of the cache while forged replies break against them](docs/assets/landing.jpg)
+
+On the project page you can attack the resolver yourself. Each button sends real packets on your computer, and the 3D scene replays them 12 times slower. It works without internet.
 
 ![The demo page during a neighbour attack: the unprotected user gets the forged address, the DNSGuard user gets the real one](docs/assets/dashboard-live.jpg)
 
@@ -162,7 +166,7 @@ DNSGuard added 0.7 ms to the median. Scoring one reply takes about 5 microsecond
 | Speed test | done |
 | Graphs | done |
 | Real-site check | collecting data |
-| Dashboard | done |
+| Dashboard and 3D project page | done |
 | Paper | planned, due 11 January 2027 |
 
 Every number on this page comes from a file in `results/` or from the demo output.
@@ -178,6 +182,7 @@ dnsguard/
   authserver.py   a toy DNS server holding the real answers
   lab_forger.py   forged replies, for this lab only
   scenarios.py    the demo events
+web/              the 3D project page, with its own copy of Three.js
 tests/            one file per part
 results/          output of our own runs
 docs/plan.md      the full plan and design decisions
@@ -188,6 +193,8 @@ docs/plan.md      the full plan and design decisions
 Every socket in the lab uses `127.0.0.1`, and the resolver refuses to start with any other address. The forger works only when our own resolver tells it the port and ID, so it cannot be aimed at a real one. `real_check.py` is the only program that uses the internet. It makes ordinary lookups, like a browser does, and contains no attack code.
 
 ## Built on
+
+The project page uses [Three.js](https://threejs.org) (MIT licence) and the [Saira](https://github.com/Omnibus-Type/Saira) typeface (Open Font License). Both are included in `web/` with their licences. The resolver itself uses neither.
 
 None of the single parts is new. The closest work is **POPS** (Afek et al., USENIX Security 2025), which already detects suspicious replies and moves to TCP. We also build on **RFC 5452**, 0x20 letter case (Dagon et al., 2008), **Hold-On** (Duan et al., 2012), **CGuard** (Chau et al., 2018) and **DNS-Sensor** (Yu et al., 2025). Our work is putting these ideas into one small resolver, with a history for each site and a reason for each decision, and measuring what each part adds. Full references will be in the paper.
 

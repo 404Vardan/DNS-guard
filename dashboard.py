@@ -1,4 +1,4 @@
-"""The demo page. Start it, then open http://127.0.0.1:8080 in a browser.
+"""The project page (/) and the demo (/demo), at http://127.0.0.1:8080.
 
     python dashboard.py               stop with Ctrl+C
     python dashboard.py --port 8090   if 8080 is taken
@@ -19,6 +19,10 @@ from simulate import MAIN_SCHEMES, TIMINGS, frozen_threshold, interval, load
 
 HERE = Path(__file__).parent
 RESULTS, FIGURES, PAGE = HERE / "results", HERE / "figures", HERE / "dashboard.html"
+LANDING = HERE / "web" / "index.html"
+WEB = {"landing.css": "text/css; charset=utf-8", "landing.js": "text/javascript; charset=utf-8",
+       "scene.js": "text/javascript; charset=utf-8", "three.min.js": "text/javascript; charset=utf-8",
+       "saira.woff2": "font/woff2"}
 LOCAL = "127.0.0.1"
 COUNTED = {"recheck": "rechecked", "hold": "held", "audit": "audited",
            "conflict": "conflicts", "repair": "repairs"}  # event type -> counter
@@ -64,6 +68,8 @@ def saved_results():
         for timing in TIMINGS}} for scheme in MAIN_SCHEMES]
     return {
         "threshold": frozen_threshold(), "schemes": schemes,
+        "silent_neighbour_stopped": interval(
+            main["careful", "dnsguard", "silent_neighbour", "stopped"])[0],
         "speed": {f"{mode} {metric}": values[0] for (mode, metric), values in speed.items()},
         "figures": [{"src": f"/figures/{name}", "caption": caption}
                     for name, caption in CAPTIONS.items() if (FIGURES / name).exists()],
@@ -103,8 +109,12 @@ class Handler(BaseHTTPRequestHandler):
         if not self._from_this_page():
             return self._send_json({"error": "This page only works on this computer."}, 403)
         figure = self.path.removeprefix("/figures/")
-        if self.path == "/":
-            self._send(PAGE.read_bytes(), "text/html; charset=utf-8")
+        web = self.path.removeprefix("/web/")
+        if self.path in ("/", "/demo"):
+            page = LANDING if self.path == "/" else PAGE
+            self._send(page.read_bytes(), "text/html; charset=utf-8")
+        elif self.path.startswith("/web/") and web in WEB:
+            self._send((LANDING.parent / web).read_bytes(), WEB[web])
         elif self.path == "/api/state":
             self._send_json(self.server.dashboard.state())
         elif self.path == "/api/saved":

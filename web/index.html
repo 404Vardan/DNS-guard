@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNSGuard: catch the forged reply before it sticks</title>
+<meta name="description" content="DNSGuard is a small DNS resolver that scores every reply, checks the suspicious ones again over TCP and repairs its cache.">
+<meta name="theme-color" content="#150d09">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/web/landing.css">
+</head>
+<body>
+<a class="skip" href="#lab">Skip to the live attack</a>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div id="names" aria-hidden="true">
+  <span data-name="cache">Cache</span><span data-name="gate">DNSGuard</span>
+  <span data-name="server">Real server</span><span data-name="forger">Forger</span>
+</div>
+
+<header class="top">
+  <a class="mark" href="#top">DNSGuard</a>
+  <nav aria-label="Main">
+    <a href="#lab">Attack it</a>
+    <a href="#results">Results</a>
+    <a href="#limits">Limits</a>
+    <a class="button quiet" href="/demo">Open the demo</a>
+  </nav>
+</header>
+
+<main>
+<div id="film">
+  <section class="beat" id="top">
+    <h1>Catch the<br>forged reply<br>before it sticks.</h1>
+    <p>DNSGuard is a small DNS resolver. It scores every reply, checks the suspicious ones again, and keeps its cache clean.</p>
+    <p class="actions"><a class="button" href="#lab">Attack it yourself</a></p>
+  </section>
+  <section class="beat">
+    <h2>Every visit starts<br>with a question.</h2>
+    <p>“Where is this site?” The question leaves in one small packet, and an ordinary resolver takes the first reply that matches.</p>
+  </section>
+  <section class="beat">
+    <h2>A forger<br>answers first.</h2>
+    <p>If the fake reply matches, it is saved. Everyone who asks after that is sent to the wrong place.</p>
+  </section>
+  <section class="beat">
+    <h2>DNSGuard<br>weighs the reply.</h2>
+    <p>Wrong guesses, a strange network, odd speed, a sudden long lifetime. Each one adds to a single score.</p>
+  </section>
+  <section class="beat">
+    <h2>Too suspicious?<br>It asks again.</h2>
+    <p>This time over TCP, which is much harder to forge blindly. The user gets no answer until the check is done.</p>
+  </section>
+  <section class="beat">
+    <h2>The real<br>address goes in.</h2>
+    <p>The forged one is dropped. The cache now holds the answer that TCP confirmed.</p>
+  </section>
+  <section class="beat lab" id="lab" aria-labelledby="lab-title">
+    <div class="console">
+      <h2 id="lab-title">Your turn. Attack it.</h2>
+      <p id="lab-note">Each button sends real packets between programs on this computer. The scene then replays them 12 times slower.</p>
+      <div class="attacks">
+        <button data-event="flood">Flood it</button>
+        <button data-event="single">One perfect fake</button>
+        <button data-event="neighbour">Fake a neighbour</button>
+        <button data-event="silent_new_site">Hit a new site</button>
+        <button data-event="silent_neighbour">Use the blind spot</button>
+        <button data-event="normal">No attack</button>
+      </div>
+      <div id="verdict" role="status"></div>
+    </div>
+  </section>
+</div>
+
+<div class="paper">
+  <section class="wrap" id="score">
+    <h2>Build a suspicious reply</h2>
+    <p class="lead">These are the real scoring rules, for a site that has never changed network. Push the reply past the line.</p>
+    <div class="bench">
+      <form id="signals">
+        <label class="row"><span>Wrong guesses before it <output id="guess-count">0</output></span>
+          <input type="range" id="guesses" min="0" max="8" value="0"></label>
+        <label class="row check"><input type="checkbox" id="network"><span>It points to a network this site has never used</span></label>
+        <label class="row check"><input type="checkbox" id="fast"><span>It came much faster than this server ever answers</span></label>
+        <label class="row check"><input type="checkbox" id="ttl"><span>It wants to stay in the cache far longer than usual</span></label>
+      </form>
+      <div class="meter">
+        <div class="bar"><div id="fill"></div><div id="line"><span></span></div></div>
+        <p class="total"><strong id="total">0.00</strong> <span id="decision" role="status"></span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="results">
+    <h2>Against five other defences</h2>
+    <p class="lead">Simulated attacks that had already won the race, averaged over 20 runs. These numbers are read from our results files.</p>
+    <div class="switches">
+      <div role="group" aria-label="What to show">
+        <button data-metric="stopped" aria-pressed="true">Forged records kept out</button>
+        <button data-metric="exposed" aria-pressed="false">Users who got a fake</button>
+      </div>
+      <div role="group" aria-label="Which attacker">
+        <button data-timing="careful" aria-pressed="true">Careful attacker</button>
+        <button data-timing="early" aria-pressed="false">Early attacker</button>
+      </div>
+    </div>
+    <div id="bars"></div>
+    <p class="small" id="bars-note"></p>
+  </section>
+
+  <section class="wrap cost" id="cost">
+    <p class="giant"><span id="cost-ms"></span></p>
+    <div>
+      <h2>is what DNSGuard adds to a normal lookup</h2>
+      <p id="cost-text"></p>
+    </div>
+  </section>
+
+  <section class="wrap" id="limits">
+    <h2>What still gets past it</h2>
+    <div class="limits">
+      <div>
+        <h3>The silent neighbour</h3>
+        <p>The attacker blocks the real reply and forges an address in the site’s own network. Nothing looks wrong. DNSGuard stops <b id="limit-stopped"></b> of these.</p>
+      </div>
+      <div>
+        <h3>The first moment</h3>
+        <p>A careful fake can reach the user before the cache is repaired. That happened in <b id="limit-exposed"></b> of the careful attacks we simulated.</p>
+      </div>
+      <div>
+        <h3>Someone on the wire</h3>
+        <p>An attacker who controls the network path can interfere with TCP too. Signed DNS (DNSSEC) is the stronger answer there.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap built" id="built">
+    <h2>Run it on your own computer</h2>
+    <div>
+      <p class="lead">The resolver is plain Python with no extra packages. Every lab packet stays on your own machine.</p>
+      <pre tabindex="0"><code>git clone https://github.com/404Vardan/DNS-guard.git
+cd DNS-guard
+python dashboard.py</code></pre>
+      <p>Then open <code>http://127.0.0.1:8080</code>. The ideas come from earlier work, above all POPS, RFC 5452, Hold-On and CGuard. The <a href="https://github.com/404Vardan/DNS-guard">project page</a> says what we took from each.</p>
+    </div>
+  </section>
+</div>
+
+<section id="finale">
+  <h2>See every packet for yourself.</h2>
+  <p class="actions"><a class="button" href="/demo">Open the full demo</a></p>
+  <footer>Team 10, Computer Networks project, Woxsen University</footer>
+</section>
+</main>
+<script type="module" src="/web/landing.js"></script>
+</body>
+</html>

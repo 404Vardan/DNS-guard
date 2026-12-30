@@ -101,10 +101,31 @@ class Dashboard(unittest.TestCase):
         self.assertNotIn("counters", saved)
 
     def test_page_works_offline_and_has_a_button_for_every_event(self):
-        page = self.ask("/").decode("utf-8")
+        page = self.ask("/demo").decode("utf-8")
         self.assertEqual(re.findall(r"(?:https?:)?//[a-z]+\.[a-z]", page), [])
         for event in EVENTS:
             self.assertEqual(page.count(f'data-event="{event}"'), 1, event)
+
+    def test_landing_page_loads_nothing_from_the_internet(self):
+        page = self.ask("/").decode("utf-8")
+        parts = re.findall(r'(?:src|<link[^>]*href)="([^"]+)"', page)
+        self.assertIn("/web/landing.js", parts)
+        for name in dashboard.WEB:
+            text = self.ask(f"/web/{name}")
+            if not name.endswith(".woff2"):
+                self.assertNotRegex(text.decode("utf-8"), r"""(?:url\(|from |import\(|fetch\()["']?https?:""")
+        for part in parts:
+            self.assertTrue(part.startswith(("/web/", "data:")), part)
+
+    def test_landing_buttons_are_real_events(self):
+        page = self.ask("/").decode("utf-8")
+        names = re.findall(r'data-event="([^"]+)"', page)
+        self.assertEqual(len(names), 6)
+        self.assertTrue(set(names) <= set(EVENTS))
+
+    def test_only_listed_web_files_are_served(self):
+        self.assertEqual(self.status("/web/index.html"), 404)
+        self.assertEqual(self.status("/web/../dashboard.py"), 404)
 
     def test_a_busy_port_is_reported(self):
         with self.assertRaises(OSError):

@@ -238,6 +238,11 @@ Seeds run in parallel processes, leaving one core free. Commands: `--quick`, `--
 - [x] Click every button in the browser, take screenshots, restart and check again.
 - [x] Simplify, review, re-run all tests. Commit. **CHECKPOINT.**
 
+### Task 12b: `web/`, the 3D project page (asked for on 30 Dec)
+- [x] `/` is now the project page and `/demo` is the demo. This changes S9 for this page only: it uses Three.js, kept in `web/` so it works offline.
+- [x] The attack buttons replay the packets the lab really sent. Every number is read from `results/`.
+- [x] Checked on a wide and a narrow screen, with reduced motion, without 3D and without internet.
+
 ### Task 13: `make_paper.py`
 - [ ] Open and check every S12 reference. Already confirmed: POPS, DNS-Sensor, Encoder-FFN. Remove any we cannot confirm.
 - [ ] Get names, roll numbers, emails, department and the AI acknowledgment wording from the team.
