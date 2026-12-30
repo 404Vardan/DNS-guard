@@ -1,164 +1,238 @@
-# DNSGuard Implementation Plan
+# DNSGuard Implementation Plan (for design version 2)
 
 > **For agentic workers:** use superpowers:executing-plans, inline, one task at a time. Steps use checkbox (`- [ ]`) syntax. Follow superpowers:test-driven-development inside every task.
 
-**Goal:** A small caching DNS resolver that scores each reply for signs of forgery and asks again over TCP only when the score is high, plus the experiments and paper that measure how well this works.
+**Goal:** A small caching DNS resolver that scores each reply for signs of forgery, matches its response to the risk, protects its cache, and is measured honestly.
 
 **Architecture:** `detector.py` does scoring only and is shared by the live resolver and the simulation. The live side uses real UDP and TCP on 127.0.0.1. The simulation uses virtual time and gives every scheme the same packet list.
 
 **Tech stack:** Python 3.11+ standard library, `unittest`, `matplotlib` for graphs, `python-docx` for the paper, Word for the PDF.
 
-**Spec:** `MASTER_PROMPT.md` (sections are cited as S5, S7 and so on). Read both files.
-
-## Decisions waiting for the team
-
-| # | What we found | Proposed answer |
-|---|---|---|
-| D1 | **Contradiction.** S2 rule 4 allows only 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 and 198.18.0.0/15. Together these touch only **5** different /16 networks. S7 needs CDNs with up to 20, plus unrelated ones for the attacker. | Keep rule 4 for all live packets. In the simulation only, where no packet is sent, use made-up addresses from the private block 10.0.0.0/8 (256 networks). |
-| D2 | `real_check.py` is in Phase 4, but it gets more useful the longer it runs. | Build its logger straight after Phase 1. The analysis stays in Phase 4. |
-| D3 | `matplotlib` and `python-docx` are not installed. | Install both with pip after a yes. Nothing before Phase 4 needs them. |
-
-## Gaps in the design, and how we fill them
-
-- `on_query_sent(name, port, txid)`: `name` is passed exactly as sent, with its random letter case. Without it the forger could not make a correct reply.
-- An answer with several addresses counts as a new network if **any** of its /16s is unseen. Otherwise a forger could hide one bad address among good ones.
-- Removing "late conflict" (scheme 11) removes only the different-second-answer check. Late wrong guesses belong to "wrong guesses" (scheme 7).
-- If two thresholds tie in tuning, take the lower one, which is the safer choice.
-- Until Phase 3 tunes it, the threshold is a placeholder of 0.6. The demo output is made again after tuning.
-- `real_check.py` is the one program that looks beyond 127.0.0.1. It only calls `socket.getaddrinfo` and never imports the resolver or forger.
-
-## Global constraints
-
-- Python 3.11+, standard library only, except `matplotlib` and the Word builder.
-- Windows, macOS and Linux, no admin rights, threads and blocking sockets.
-- Every prototype socket binds and sends to 127.0.0.1 only.
-- Names use `.test`. Live addresses follow S2 rule 4.
-- Never invent, hard-code or edit a result. All numbers are read from `results/`.
-- The rough numbers in S7 never appear in code, README or paper. `MASTER_PROMPT.md` stays out of `submission/`.
-- Short functions, plain names, comments that say why.
-- Commit after each task.
-
-## Review focus
-
-1. Windows raises `ConnectionResetError` on a UDP socket after a send to a closed port. The resolver must retry, not crash (Task 4).
-2. A 2,000-packet flood can overflow the UDP receive buffer and drop the real reply. Set a larger `SO_RCVBUF` (Task 4).
-3. A TCP server that connects but sends nothing, or half a message, must time out as a failed re-check (Task 4).
-4. A lookup during another lookup's 1-second window for the same site must not bring a removed entry back (Task 4).
-5. The laptop sleeps, or loses Wi-Fi, during `real_check.py`. It must log the failure and carry on (Task 6).
+**Spec:** `MASTER_PROMPT.md`, version 2 (cited as S5, S7 and so on). Where the longer research note disagrees with version 2, version 2 wins.
 
 ---
 
-## Phase 1: core
+## 1. Contradictions and decisions
+
+| # | What we found | Settled by version 2? | Fix |
+|---|---|---|---|
+| D1 | Version 1's address ranges touched only 5 networks, but CDNs need up to 20. | **Yes** | Live answers use 10.0.0.0/8. In the simulation a network is a number. So `detector.py` receives network labels, not addresses. |
+| D2 | `real_check.py` broke the "127.0.0.1 only" rule, and starts late. | **Half.** The rule now allows it. The late start remains. | Build the logger straight after Phase 1. Analysis stays in Phase 4. |
+| D3 | `matplotlib` and `python-docx` are missing. | **No.** Version 2 allows them but says to ask first. | Install both after a yes. |
+| D4 | **The tuning goal hides harm to users.** It rewards "stopped minus re-checked". But the background audit repairs the cache even when the threshold is too high, so "stopped" stays full while users receive forged answers. In a throwaway check of the scoring rule, going from 0.9 to 1.0 left "stopped" at 98 of 98 and raised "exposed" from 7 to 98 of 98. | **No** | Pick the threshold with the largest (attacks where the user never got the forged answer % - normal lookups re-checked %). Decide this now, before any results exist. |
+| D5 | **The "try to beat it" case no longer beats it.** A silent attack on a new site has n < 3, so the audit repairs the cache. The attack that does get through is a **silent neighbour**: the real reply is blocked and the forged address is in a network the site already uses. It gives no signal, no conflict and no audit. | **No** | Use the silent neighbour as the demo's "try to beat it" case, and add it to the simulation as a sixth attack. Results will look worse, and will be more honest. |
+| D6 | **Timing memory can go stale.** If a server becomes permanently faster, its replies look "too early" and are held, and held replies are never learned. In a throwaway check, 20 to 74 of the next 1,000 honest lookups were held, instead of 1. | **No** | If the held or re-checked reply is confirmed by TCP, learn its arrival time (never the time we waited). |
+
+### Smaller gaps, and how we fill them
+- The hook's `name` keeps its random letter case, or the forger could not make a correct reply.
+- An answer with several addresses is "new" if **any** of its networks is unseen.
+- "Too early" needs 5+ samples, the same as the "too fast" signal.
+- "Too fast" alone is worth 0.5. If tuning picks a threshold of 0.5 or less, the hold never runs. We report that if it happens.
+- Scheme 11 removes only the different-answer check. Late wrong guesses belong to scheme 7.
+- Tuning averages the early and careful attackers. The loss sweep reports both.
+- If two thresholds tie, take the lower one.
+- A forged NXDOMAIN counts as a different answer. NXDOMAIN is cached for 30 s.
+- S4 says "A records", but the checks need CNAME and NXDOMAIN too. `wire.py` handles all three.
+- Tests write events to a temporary folder. `results/events.jsonl` holds only real runs, each with a session number.
+- Until Phase 3, the threshold is a placeholder of 0.6. The demo output is made again after tuning.
+
+### From the research note, not built
+DNSSEC checking, fragment detection (its experiment E6), IP TTL checks and a stored answer list as a defence. S10b gives the reasons. All go in the paper as limits or future scope.
+
+---
+
+## 2. Architecture
+
+```
+ user --> resolver --> cache hit? --> answer
+             | miss
+             v
+       UDP query (random ID, port, letter case)
+             |
+       basic checks --fail--> reject, count wrong guess
+             | pass
+       DETECTOR score --> risk level
+             |
+   +---------+-----------+----------------+
+   | normal  | low conf. | too early      | high
+   v         v           v                v
+ answer    answer now   short hold      ask over TCP
+ now       + audit      then answer     before answering
+   |       over TCP     + audit           |
+   |         |           |                |
+   +---------+-----+-----+----------------+
+                   v
+        ONE cache write function --> cache (verified / clean / unverified)
+                   |
+        listen 1 s: different answer? --> remove, ask over TCP, store
+                   |
+        events.jsonl --> dashboard
+```
+
+### Where each idea comes from
+| Type | Parts | Source |
+|---|---|---|
+| Standard | reply matching, switching to TCP; trust in records; smoothed reply time | RFC 5452; RFC 2181; RFC 6298 |
+| Published | random letter case | Dagon et al., 2008 |
+| Published | counting replies, out-of-domain check, moving to TCP | POPS, 2025 |
+| Published | fast until suspicious | CGuard, 2018 |
+| Published | reply timing, holding, conflicting replies | Hold-On, 2012 |
+| Published | address change as evidence; comparing the cache with the source | Anax, 2010; DNS-Sensor, 2025 |
+| Published | tests built from strange query-reply sequences | ResolverFuzz, 2024 |
+| Our engineering | per-site history that adapts to CDNs, response matched to risk, one explained score, auditing only low-confidence entries, measuring each part | this project, "in the work we reviewed" |
+
+**Checked against POPS (arXiv v1 text):** it flags a domain after 5 packets in 1 second, then forces TCP. The authors say one correct forged reply per query evades it. The text shows no per-site address history, reply-time measurement or repair of cached entries. It counts all replies for a domain, while our count rule counts wrong guesses, so the paper must say "inspired by". Read the published USENIX version (pp. 3537-3556) before Phase 6.
+
+### Attack and check matrix
+| Research note | Where it is tested |
+|---|---|
+| E1 normal traffic | simulation: re-checked, held, audited, failed |
+| E2 wrong ID, E3 wrong port, E5 out-of-domain, E9 CNAME and NXDOMAIN | `protocol_checks.csv`, pass or fail |
+| E4 flood | simulation and live lab, plus low-rate |
+| E7 conflicting replies | single and neighbour attacks |
+| E8 silent forged reply | silent, and silent neighbour (D5) |
+
+The note's "standards only", "detector" and "complete" setups are schemes 1, 6 and 7-13. A resolver with no checks at all appears only as the pass or fail tests.
+
+### Output files
+| File | Columns |
+|---|---|
+| `tuning.csv` | seed, timing, threshold, metric, value |
+| `main.csv`, `ablation.csv` | seed, timing, scheme, attack, metric, value |
+| `loss.csv` | seed, timing, loss, scheme, metric, value |
+| `protocol_checks.csv` | check, expected, actual, passed |
+| `summary.txt` | config, seeds, frozen threshold, Python version, date |
+| `latency.csv` | mode, metric, value |
+| `real_check.csv` | time, site, addresses, error |
+| `events.jsonl` | session, time, site, type, points, score, level, action, cache_result, reason |
+
+---
+
+## 3. Global constraints
+- Python 3.11+, standard library only, except `matplotlib` and the Word builder. No admin rights.
+- Every socket our code opens uses 127.0.0.1 only. `real_check.py` uses only the operating system's lookup and never imports `lab_forger.py`.
+- Names use `.test`. Live addresses come from 10.0.0.0/8, and nothing connects to them.
+- Never invent, hard-code or edit a result. The rough numbers in S7 and the throwaway checks above never appear in code, README or paper.
+- The detector never sees whether a packet is forged.
+- Never write that TCP authenticates an answer.
+- Short functions, plain names, comments that say why. Commit after each task.
+
+## 4. Review focus
+1. Windows raises `ConnectionResetError` on UDP after a send to a closed port. The resolver must retry, not crash (Task 4).
+2. A 2,000-packet flood can overflow the receive buffer and drop the real reply. Set a larger `SO_RCVBUF` (Task 4).
+3. A TCP server that connects but sends nothing, or half a message, must time out as a failed re-check (Task 4).
+4. An old window or audit must not overwrite a newer entry for the same site (Task 4).
+5. The laptop sleeps or loses Wi-Fi during `real_check.py`. Log the failure and carry on (Task 6).
+
+---
+
+## 5. Phases
+
+| Phase | Target dates | Stops for review |
+|---|---|---|
+| 1-2 core and demo | 30 Dec - 2 Jan | yes |
+| 3 simulation | 3 - 4 Jan | yes |
+| 4 real packets, graphs | 5 Jan | no |
+| 5 dashboard | 6 - 7 Jan | yes |
+| 6 paper | 7 - 9 Jan | yes |
+| 7 viva and hand-in | 9 - 10 Jan | due 11 Jan |
+
+If time runs short, cut in this order: throughput, loss sweep, dashboard polish.
 
 ### Task 1: packets
-**Files:** create `dnsguard/__init__.py`, `dnsguard/wire.py`, `tests/__init__.py`, `tests/test_wire.py`
+**Files:** `dnsguard/__init__.py`, `dnsguard/wire.py`, `tests/__init__.py`, `tests/test_wire.py`
 **Produces:**
-- `Record(name: str, ip: str, ttl: int)`, `Message(txid, is_reply, rcode, qname, records)`, `class WireError(ValueError)`
-- `build_query(txid, name) -> bytes`, `build_reply(txid, qname, ips, ttl, rcode=0) -> bytes`, `parse(data) -> Message`
+- `Record(name, rtype, value, ttl)`, `Message(txid, is_reply, rcode, qname, qtype, qclass, records)`, `class WireError(ValueError)`
+- `build_query(txid, name) -> bytes`, `build_reply(txid, qname, records, rcode=0) -> bytes`, `parse(data) -> Message`
 - `random_case(name) -> str`, `send_tcp(sock, data)`, `recv_tcp(sock) -> bytes`
+- `answer_for(message, name) -> (ips, ttl)`: follows A and CNAME in the answer section only
 
-- [ ] Tests: `parse(build_query(7, "Ab.test"))` keeps ID and exact case; a reply with two addresses survives; every cut-short prefix of a valid reply raises only `WireError`; 5,000 seeded random byte strings raise only `WireError` or parse; a compression pointer to itself raises `WireError`.
-- [ ] Run `python -m unittest tests.test_wire -v`: fails, then implement, then passes. Commit.
+- [ ] Tests: ID and exact case survive a round trip; A, CNAME and NXDOMAIN survive; authority and additional records are ignored; an unrelated record in the answer section is ignored; a CNAME loop ends; every cut-short prefix and 5,000 seeded random strings raise only `WireError` or parse; a pointer to itself raises `WireError`.
+- [ ] `python -m unittest tests.test_wire -v`: fail, implement, pass, commit.
 
 ### Task 2: detector
-**Files:** create `dnsguard/detector.py`, `tests/test_detector.py`
+**Files:** `dnsguard/detector.py`, `tests/test_detector.py`
 **Produces:**
-- `SIGNALS = ("wrong_guesses", "new_network", "too_fast", "ttl_jump")`
+- `network_of(ip) -> int`, `SIGNALS = ("wrong_guesses", "new_network", "too_fast", "ttl_jump")`
 - `Detector(threshold=0.6, signals=SIGNALS)`
-- `.score(site, server, ips, ttl, rtt_ms, wrong) -> Decision(score, points: dict, reasons: list[str], suspicious: bool)`
-- `.learn(site, server, ips, ttl, rtt_ms=None)`; `rtt_ms` is None for TCP answers
+- `.score(site, server, networks, ttl, reply_ms, wrong) -> Decision(score, points, reasons, level)`, level is `normal | low_confidence | too_early | high`
+- `.hold_until_ms(server) -> float` (1.3 x srtt)
+- `.learn_answer(site, networks, ttl)`, `.learn_time(server, reply_ms)`
 
-First reply-time sample: `srtt = rtt`, `rttvar = rtt / 2`, as RFC 6298 does. No sockets and no clock calls in this file.
-
-- [ ] Tests, with the S5 values: 1 wrong guess gives 0.25, and 6 or 100 give 1.5; a new /16 after 20 lookups on one network gives 0.95; n = 2 gives 0; a CDN with a higher novel/n gets fewer points than one with a lower; "too fast" needs 5 samples; TTL of exactly 2 x highest is quiet and one more fires; score equal to the threshold is suspicious; a switched-off signal gives 0; the reason reads "network never seen for this site (0.95)".
+- [ ] Tests with S5 values: 1 wrong guess gives 0.25, 6 or 100 give 1.5; a new network after 20 lookups on one gives 0.95; n = 2 gives 0 points but `low_confidence`; a higher novel/n gives fewer points; "too fast" needs 5 samples and fires below 0.8 x the fastest of 20; TTL of exactly 2 x is quiet and one more fires; a score equal to the threshold is `high`; `high` beats `too_early`; a switched-off signal gives 0; the reason reads "network never seen for this site (0.95)".
 - [ ] Fail, implement, pass, commit.
 
 ### Task 3: toy upstream server
-**Files:** create `dnsguard/authserver.py`, `tests/test_authserver.py`
-**Produces:** `AuthServer(zone, delay_ms=20, tcp_delay_ms=40, tcp=True)` with `.start()`, `.stop()`, `.address`, `.set_record(name, ips, ttl)`, `.set_mute_udp(bool)` (used by the silent attack). `zone` is `{name: (ips, ttl)}`. UDP and TCP share one port number.
+**Files:** `dnsguard/authserver.py`, `tests/test_authserver.py`
+**Produces:** `AuthServer(zone, delay_ms=20, tcp_delay_ms=40, tcp=True)` with `.start()`, `.stop()`, `.address`, `.set_record(name, ips, ttl)`, `.set_mute_udp(bool)`. UDP and TCP share one port number.
 
-- [ ] Tests: UDP and TCP both answer; an unknown name gives rcode 3; `tcp=False` refuses the connection; the reply copies the letter case; the delay is respected.
+- [ ] Tests: both transports answer; unknown name gives NXDOMAIN; CNAME works; `tcp=False` refuses; letter case is copied; the delay is respected.
 - [ ] Fail, implement, pass, commit.
 
-### Task 4: resolver
-**Files:** create `dnsguard/resolver.py`, `tests/test_resolver.py`
-**Consumes:** Tasks 1-3.
+### Task 4: resolver and cache
+**Files:** `dnsguard/cache.py`, `dnsguard/resolver.py`, `tests/test_cache.py`, `tests/test_resolver.py`, `tests/test_sequences.py`
+(`cache.py` is one file more than S4 lists, so that the single write function is easy to find and test.)
 **Produces:**
-- `Resolver(upstream, mode="guard", detector=None, lab=False, host="127.0.0.1", on_query_sent=None, forger_address=None)`, mode is `off | guard | always_tcp`
-- `.resolve(name) -> Result(ips, rcode, source, decision, elapsed_ms)`, source is `cache | udp | tcp | error`
-- `.wait_idle()` (all 1-second windows finished), `.cache_view() -> dict`, `.events -> list[dict]`, `.close()`
+- `Cache.write(site, ips, ttl, state, version) -> bool`, `.remove(site, version)`, `.get(site)`, `.view()`, one lock around all of them
+- `check_reply(query, data, sender) -> (verdict, message)`, verdict is `ok | wrong_guess | reject`; no sockets, so thousands of sequences run fast
+- `Resolver(upstream, mode="guard", detector=None, lab=False, host="127.0.0.1", on_query_sent=None, forger_address=None, events_path=None)`, mode is `off | guard | always_tcp`
+- `.resolve(name) -> Result(ips, rcode, source, decision, elapsed_ms)`, `.wait_idle()`, `.close()`
 
-UDP wait 800 ms, 3 tries, new ID, port and letter case each time. The late window runs in its own thread. Each site has a version number, so an old window cannot overwrite a newer entry.
+UDP wait 800 ms, 3 tries, new ID, port and letter case each time.
 
-- [ ] Tests from S10: damaged packets do not crash it; an identical duplicate does nothing; a conflict removes the entry and stores the TCP answer; a late reply never reaches the cache directly; `lab=True` with any host except 127.0.0.1 raises `ValueError`; a hook without `lab=True` raises `ValueError`; records for other names are ignored.
-- [ ] Tests from Review focus 1-4, and: a failed TCP re-check returns an error and caches nothing; nothing is learned until the window ends clean.
+- [ ] Tests from S5 and S10: one per risk level; a changed audit answer is logged "replaced", not "attack"; a failed audit leaves `unverified`; a failed re-check caches nothing; an identical duplicate does nothing; a conflict removes and repairs; a late reply never reaches the cache directly; nothing is learned before the window ends clean; only `Cache.write` changes the cache; `lab=True`, a hook or a forger address on any other host raises `ValueError`.
+- [ ] 2,000 damaged or reordered sequences with a fixed seed: no crash, nothing invalid cached.
+- [ ] Tests for Review focus 1-4 and D6.
 - [ ] Fail, implement, pass, commit.
 
-### Task 5: lab forger
-**Files:** create `dnsguard/lab_forger.py`, `tests/test_attacks.py`
-**Produces:** `LabForger(attack, forged_ip, lab=False)` with `.on_query_sent(name, port, txid)`, `.address`, `.close()`; `ATTACKS = ("flood", "low_rate", "single", "silent", "neighbour")`. It refuses to start without `lab=True`.
+### Task 5: lab forger and pass or fail checks
+**Files:** `dnsguard/lab_forger.py`, `protocol_checks.py`, `tests/test_attacks.py`
+**Produces:** `LabForger(attack, forged_ip, lab=False)` with `.on_query_sent(name, port, txid)`, `.address`, `.close()`; `ATTACKS = ("flood", "low_rate", "single", "silent", "neighbour", "silent_neighbour")`. Refuses to start without `lab=True`.
 
-- [ ] Tests: the `off` resolver is poisoned by all five; `guard` ends the flood with the real address cached; a silent attack on a never-seen site gets through `guard` (a known limit, so we pin it down).
-- [ ] Fail, implement, pass, commit.
+- [ ] Tests: `off` is poisoned by all of them; `guard` ends the flood with the real address; a silent attack on a new site exposes the user and is then repaired; a silent neighbour on a known site stays cached, a known limit we pin down.
+- [ ] `python protocol_checks.py` writes the ten S7 checks to CSV. Commit.
 
-### Task 6: real-site logger (early only if D2 is agreed)
-**Files:** create `real_check.py`, `tests/test_real_check.py`
-**Produces:** `python real_check.py` logs `time,site,addresses,error` to `results/real_check.csv`. 50 sites, one round every 10 minutes, at most one lookup per second.
-
-- [ ] Tests with a fake lookup function: a failed lookup is logged and the run continues; restarting adds to the file and keeps old rows; a half-written last line is repaired; a file briefly locked by OneDrive is retried.
+### Task 6: real-site logger (early, if D2 is agreed)
+**Files:** `real_check.py`, `tests/test_real_check.py`
+- [ ] Tests with a fake lookup: a failure is logged and the run continues; a restart keeps old rows; a half-written last line is repaired; a file briefly locked by OneDrive is retried; the file never imports `lab_forger`.
 - [ ] Fail, implement, pass, commit. Give the team the command.
 
-## Phase 2: terminal demo
-
 ### Task 7: `demo.py`
-Runs normal lookup, CDN change, site moved and all five attacks on both resolvers. Prints score, reasons and final cache with the words REAL and FORGED. `run_event(name) -> dict` lives in `dnsguard/scenarios.py` so the dashboard can reuse it.
+`run_event(name) -> dict` lives in `dnsguard/scenarios.py` so the dashboard can reuse it.
+- [ ] Every event returns a result for both resolvers, marked REAL or FORGED.
+- [ ] Code review and security review, fix findings, re-run all tests. **CHECKPOINT.**
 
-- [ ] Test that every event returns a result for both resolvers. Run the demo.
-- [ ] Code review (superpowers:requesting-code-review), fix findings, re-run all tests. **CHECKPOINT.**
-
-## Phase 3: simulation
-
-### Task 8: workload and schemes
-**Files:** create `simulate.py`, `tests/test_simulate.py`
-**Produces:** `CONFIG`, `build_lookups(seed, config) -> list`, `run_scheme(scheme, lookups, threshold) -> dict`. All values come from S7. A flood is stored as a burst (start, end, count), not thousands of objects, to keep it fast.
-
-- [ ] Tests: same seed gives the same CSV bytes; every scheme gets the same unchanged list (compare a hash before and after); hold-on never learns from a lookup that waited; every counted attack has the forged reply first; no protection stops 0%.
+### Task 8: simulation workload and schemes
+**Files:** `simulate.py`, `tests/test_simulate.py`
+**Produces:** `CONFIG`, `build_lookups(seed, timing, config) -> list`, `run_scheme(scheme, lookups, threshold) -> dict`. A flood is stored as a burst (start, end, count), to keep it fast.
+- [ ] Tests: same seed gives the same CSV bytes; every scheme gets the same unchanged list; hold-on never learns from a lookup that waited; every counted attack has the forged reply first; careful replies land in the last 10% before the base delay; no protection stops 0%; the detector call contains no forged marker.
 - [ ] Fail, implement, pass, commit.
 
 ### Task 9: run it
 Seeds run in parallel processes, leaving one core free. Commands: `--quick`, `--tune`, `--final`.
-
 - [ ] Quick run on seeds 101-102, never on final seeds. Look for bugs and for results that are too perfect.
-- [ ] Tune on seeds 101-105, thresholds 0.3 to 1.5. Save `tuning.csv`, freeze the threshold, commit.
-- [ ] Final run on seeds 1-20, loss sweep on 10 seeds. Save `main.csv`, `ablation.csv`, `loss.csv`, `summary.txt`. Commit. **CHECKPOINT.**
-
-## Phase 4: real packets and graphs
+- [ ] Tune on seeds 101-105 with the goal from D4. Freeze, commit.
+- [ ] Final run on seeds 1-20, loss sweep on 10. Include precision, recall and F1 with the attack share beside them. Commit. **CHECKPOINT.**
 
 ### Task 10: `benchmark.py`
-- [ ] 300 cache-miss lookups per mode, interleaved, after warm-up. Median and 95th percentile, and microseconds per score. Save `latency.csv`. Test the percentile function. Commit.
+- [ ] 300 cache-miss lookups per mode, interleaved, after warm-up. Median, 95th percentile, microseconds per score, cached lookups per second. Commit.
 
-### Task 11: real-site analysis and `make_figures.py`
-- [ ] `python real_check.py --report` replays the log with only the new-network signal and lists the sites affected.
-- [ ] Five graphs from S11, 8.5 cm wide, readable in black and white (use the dataviz skill). Commit.
-
-## Phase 5: dashboard
+### Task 11: real-site report and `make_figures.py`
+- [ ] `python real_check.py --report` replays the log with only the new-network signal.
+- [ ] Five graphs from S11, 8.5 cm wide, readable in black and white (dataviz skill). Commit.
 
 ### Task 12: `dashboard.py`, `dashboard.html`
-- [ ] Build to S9 with the frontend-design skill, on 127.0.0.1:8080, no outside files. Add a "New site, silent attack" button for the "try to beat it" case.
+- [ ] Build to S9 with the frontend-design skill. Live counters come from `events.jsonl`; saved results sit in a separate tab.
 - [ ] Click every button with Playwright, take screenshots, restart and check again.
 - [ ] Simplify, review, re-run all tests. Commit. **CHECKPOINT.**
 
-## Phase 6: paper
-
 ### Task 13: `make_paper.py`
-- [ ] Open and check every reference in S12. Remove any we cannot confirm.
+- [ ] Open and check every S12 reference. Already confirmed: POPS, DNS-Sensor, Encoder-FFN. Remove any we cannot confirm.
 - [ ] Get names, roll numbers, emails, department and the AI acknowledgment wording from the team.
-- [ ] Build from the sample: A4, title block across the page, then two columns. Every number is read from `results/`.
-- [ ] Test: each number placed in the paper matches its CSV cell. Make the PDF with Word and look at every page. **CHECKPOINT.**
-
-## Phase 7: understanding and hand-in
+- [ ] Build from the sample: A4, title block across the page, then two columns. Every number is read from `results/`, and a test compares each with its CSV cell.
+- [ ] Make the PDF with Word and look at every page. **CHECKPOINT.**
 
 ### Task 14: documents and `submission/`
 - [ ] `README.md`, `docs/explain.md`, `docs/viva.md` (25 questions), `docs/demo_script.md` (3 minutes).
-- [ ] Build `submission/`, unzip it in a clean folder and run it. A teammate repeats this on a second laptop.
+- [ ] Build `submission/` without `MASTER_PROMPT.md`, unzip it in a clean folder and run it. A teammate repeats this on a second laptop.
 - [ ] Go through S13 line by line, then the quiz.
