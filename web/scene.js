@@ -94,6 +94,8 @@ export function createScene(canvas, { calm = false } = {}) {
 
   // ---------- state ----------
   let score = "";  // the words next to the rings
+  let turned = 0, turning = 0;  // how far the camera has walked around the rings
+  const UP = new T.Vector3(0, 1, 0);
   let story = 0, shown = 0, pointer = { x: 0, y: 0 }, eased = { x: 0, y: 0 };
   let width = 1, height = 1, ratio = 1, show = null, clock = 0, shake = 0, rush = 0, stream = 0;
   const slowFrames = { count: 0, total: 0 };
@@ -119,6 +121,7 @@ export function createScene(canvas, { calm = false } = {}) {
     const portrait = clamp(1.25 - width / height, 0, 0.8);
     point.copy(camera.position).sub(look).multiplyScalar(1 + portrait * ((a.far || 1.25) * (1 - k) + (b.far || 1.25) * k));
     if (!calm) point.multiplyScalar(1 + (1 - ramp(clock, 0, 2.4)) * 0.55);  // glide in on arrival
+    if (turned) point.applyAxisAngle(UP, turned);
     camera.position.copy(look).add(point);
     camera.position.x += eased.x * 1.1;
     camera.position.y += eased.y * 0.8;
@@ -262,6 +265,7 @@ export function createScene(canvas, { calm = false } = {}) {
     rush += ((calm ? 0 : speed) - rush) * (1 - Math.exp(-step * 6));
     stream += calm ? 0 : step * (1 + rush * 7);
     gate.built = Math.min(1, clock / 1.9);
+    turned = calm ? 0 : turned + (turning - turned) * follow * 0.6;
     if (Math.abs(story - shown) < 0.0004) shown = story;
     eased.x += ((calm ? 0 : pointer.x) - eased.x) * follow * 0.5;
     eased.y += ((calm ? 0 : pointer.y) - eased.y) * follow * 0.5;
@@ -357,6 +361,8 @@ export function createScene(canvas, { calm = false } = {}) {
     },
     clear() { show = null; },
     setStory(t, now = false) { story = clamp(t, 0, 6); if (now) shown = story; },
+    /* One full turn from 0 to 1, so it ends where it began. */
+    setTurn(k, now = false) { turning = clamp(k) * Math.PI * 2; if (now) turned = turning; },
     setPointer(x, y) { pointer = { x, y }; },
     get chapter() { return shown; },
     get quality() { return ratio; },

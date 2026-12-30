@@ -96,20 +96,24 @@
       <h2>is what DNSGuard adds to a normal lookup</h2>
       <p id="cost-text"></p>
     </div>
+    <div class="race" id="race" aria-hidden="true"></div>
   </section>
 
   <section class="wrap" id="limits">
     <h2>What still gets past it</h2>
     <div class="limits">
       <div>
+        <svg class="sketch neighbour" viewBox="0 0 300 100" aria-hidden="true"><path d="M44 50H210"/><circle class="home" cx="250" cy="50" r="42"/><circle class="node" cx="30" cy="50" r="12"/><circle class="good" cx="250" cy="30" r="7"/><path class="cross" d="M240 20l20 20M260 20l-20 20"/><circle class="bad go" cx="250" cy="66" r="7"/></svg>
         <h3>The silent neighbour</h3>
         <p>The attacker blocks the real reply and forges an address in the site’s own network. Nothing looks wrong. DNSGuard stops <b id="limit-stopped"></b> of these.</p>
       </div>
       <div>
+        <svg class="sketch first" viewBox="0 0 300 100" aria-hidden="true"><path d="M44 50H290"/><circle class="node" cx="30" cy="50" r="12"/><circle class="bad go" cx="285" cy="50" r="7"/><circle class="good go" cx="285" cy="50" r="7"/></svg>
         <h3>The first moment</h3>
         <p>A careful fake can reach the user before the cache is repaired. That happened in <b id="limit-exposed"></b> of the careful attacks we simulated.</p>
       </div>
       <div>
+        <svg class="sketch wire" viewBox="0 0 300 100" aria-hidden="true"><path d="M44 50H290"/><circle class="node" cx="30" cy="50" r="12"/><path class="thief" d="M160 26l24 24-24 24-24-24z"/><circle class="good go" cx="285" cy="50" r="7"/><circle class="bad go" cx="160" cy="50" r="7"/></svg>
         <h3>Someone on the wire</h3>
         <p>An attacker who controls the network path can interfere with TCP too. Signed DNS (DNSSEC) is the stronger answer there.</p>
       </div>
@@ -120,9 +124,12 @@
     <h2>Run it on your own computer</h2>
     <div>
       <p class="lead">The resolver is plain Python with no extra packages. Every lab packet stays on your own machine.</p>
-      <pre tabindex="0"><code>git clone https://github.com/404Vardan/DNS-guard.git
-cd DNS-guard
-python dashboard.py</code></pre>
+      <div class="terminal">
+        <pre tabindex="0"><code id="commands"><span>git clone https://github.com/404Vardan/DNS-guard.git</span>
+<span>cd DNS-guard</span>
+<span>python dashboard.py</span></code></pre>
+        <button id="copy">Copy</button>
+      </div>
       <p>Then open <code>http://127.0.0.1:8080</code>. The ideas come from earlier work, above all POPS, RFC 5452, Hold-On and CGuard. The <a href="https://github.com/404Vardan/DNS-guard">project page</a> says what we took from each.</p>
     </div>
   </section>

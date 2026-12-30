@@ -2,10 +2,11 @@
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const beats = [...document.querySelectorAll(".beat")];
+const paper = document.querySelector(".paper");
 const names = [...document.querySelectorAll("#names span")];
 const NAMED = [["cache", "gate"], ["cache", "server"], ["forger", "server"], ["gate"], ["server", "gate"], ["cache"], ["cache", "gate", "server", "forger"]];
 const SCHEMES = { no_protection: "No protection", count_rule: "Count rule", any_change: "Any-change rule", hold_on: "Hold-On style", always_tcp: "Always TCP", dnsguard: "DNSGuard" };
-let notes = null, scene = null, saved = null;
+let notes = null, scene = null, saved = null, told = 0, cut = 0;
 
 // ---------- the scene follows the scroll ----------
 
@@ -19,10 +20,11 @@ async function startScene() {
   addEventListener("pointermove", (event) => scene.setPointer(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2));
   // Click the opening scene to throw a fake at the rings yourself.
   $("top").addEventListener("pointerdown", (event) => { if (!event.target.closest("a")) scene.fire(); });
-  scene.setStory(chapter(), true);
+  told = chapter();
+  scene.setStory(told, true);
   let last = performance.now();
   requestAnimationFrame(function loop(now) {
-    if (visible()) { scene.frame((now - last) / 1000); placeNames(); }
+    if (!document.hidden) { scene.frame((now - last) / 1000); placeNames(); }
     last = now;
     requestAnimationFrame(loop);
   });
@@ -31,7 +33,7 @@ async function startScene() {
 /* Which chapter is in the middle of the screen, as a number from 0 to 6. */
 function chapter() {
   const middle = innerHeight / 2;
-  if ($("finale").getBoundingClientRect().top < innerHeight) return 0;  // the storm again
+  if (paper.getBoundingClientRect().top < innerHeight * 0.45) return 0;  // the storm again
   const centres = beats.map((beat, i) => {
     const box = beat.getBoundingClientRect();
     return i === beats.length - 1 ? box.top + innerHeight : box.top + box.height / 2;
@@ -42,16 +44,27 @@ function chapter() {
   return centres.length - 1;
 }
 
-function visible() {
-  const paper = document.querySelector(".paper").getBoundingClientRect();
-  return !document.hidden && (paper.top > 0 || paper.bottom < innerHeight);
+/* Between the lab and the sections below, the camera cuts through black. */
+function tell(t) {
+  const far = Math.abs(t - told) > 3;
+  told = t;
+  if (far && !calm) {
+    $("scene").style.opacity = 0;
+    clearTimeout(cut);
+    cut = setTimeout(() => { cut = 0; scene.setStory(told, true); scene.setTurn(turn(), true); $("scene").style.opacity = 1; }, 260);
+  } else if (!cut) scene.setStory(t);
+}
+
+/* How far the visitor is through the lower sections, from 0 to 1. */
+function turn() {
+  const box = paper.getBoundingClientRect();
+  return told > 3 ? 0 : Math.min(1, Math.max(0, (innerHeight * 0.45 - box.top) / (box.height - innerHeight * 0.55)));
 }
 
 function follow() {
-  const t = chapter(), paper = document.querySelector(".paper").getBoundingClientRect();
-  document.body.classList.toggle("on-paper", paper.top < 40 && paper.bottom > 40);
-  scene?.setStory(t);
-  if (!calm) document.querySelector(".paper").style.setProperty("--open", Math.min(1, Math.max(0, 1.15 - paper.top / innerHeight)).toFixed(3));
+  const t = chapter(), box = paper.getBoundingClientRect();
+  document.body.classList.toggle("on-paper", box.top < 40 && box.bottom > 40);
+  if (scene) { tell(t); if (!cut && box.bottom > 0 && box.top < innerHeight) scene.setTurn(turn()); }
   beats.slice(0, -1).forEach((beat, i) => {
     const away = Math.abs(t - i);  // words are gone before the next ones arrive
     beat.style.setProperty("--seen", calm ? 1 : Math.min(1, Math.max(0, (0.36 - away) / 0.14)).toFixed(3));
@@ -153,12 +166,38 @@ function countUp(place, value) {
   }, { threshold: 0.6 }).observe(place);
 }
 
+/* Three lookups run side by side at their measured speeds, 60 times slower. */
+function buildRace(lanes) {
+  const SLOWER = 60, runs = [];
+  $("race").replaceChildren(...lanes.map(([name, ms]) => {
+    const lane = document.createElement("div"), light = document.createElement("i"), time = document.createElement("b"), road = document.createElement("div");
+    lane.className = "lane" + (name === "DNSGuard" ? " ours" : "");
+    road.className = "road";
+    road.append(light);
+    time.textContent = `${ms.toFixed(1)} ms`;
+    lane.append(name, road, time);
+    runs.push({ light, time, length: ms * SLOWER });
+    return lane;
+  }), Object.assign(document.createElement("p"), { className: "small", textContent: `The same three lookups, slowed down ${SLOWER} times.` }));
+  if (calm) return;
+  let timer = 0;
+  const start = () => {
+    for (const { light, time, length } of runs) {
+      light.animate([{ transform: "translateX(-100%)" }, { transform: "translateX(0)" }], { duration: length, fill: "both" });
+      time.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: length, fill: "both" });
+    }
+    timer = setTimeout(start, Math.max(...runs.map((run) => run.length)) + 2600);
+  };
+  new IntersectionObserver(([seen]) => { clearTimeout(timer); if (seen.isIntersecting) start(); }, { threshold: 0.4 }).observe($("race"));
+}
+
 async function loadNumbers() {
   saved = await (await fetch("/api/saved")).json();
   buildBars();
   const mean = (name) => saved.schemes.find((row) => row.scheme === name).careful.mean_ms[0].toFixed(1);
   const { speed } = saved, off = speed["off median_ms"], guard = speed["guard median_ms"], tcp = speed["always_tcp median_ms"];
   countUp($("cost-ms"), guard - off);
+  buildRace([["No protection", off], ["DNSGuard", guard], ["Always TCP", tcp]]);
   $("cost-text").textContent = `Measured with real packets on one laptop, for sites it already knew. The median went from ${off.toFixed(1)} ms to ${guard.toFixed(1)} ms. Asking over TCP every time took ${tcp.toFixed(1)} ms. In the simulation, where sites also change address, the mean went from ${mean("no_protection")} to ${mean("dnsguard")} ms.`;
   const ours = saved.schemes.find((row) => row.scheme === "dnsguard").careful;
   $("limit-stopped").textContent = `${saved.silent_neighbour_stopped.toFixed(0)}%`;
@@ -166,6 +205,18 @@ async function loadNumbers() {
 }
 
 for (const button of document.querySelectorAll("[data-event]")) { button.setAttribute("aria-pressed", "false"); button.addEventListener("click", () => attack(button)); }
+for (const line of $("commands").children) line.style.setProperty("--long", line.textContent.length);
+$("copy").addEventListener("click", async () => {
+  const done = await navigator.clipboard.writeText([...$("commands").children].map((line) => line.textContent).join("\n")).then(() => "Copied", () => "Select the text");
+  $("copy").textContent = done;
+  setTimeout(() => { $("copy").textContent = "Copy"; }, 1800);
+});
+// Sections wake up when they come into view, and their drawings rest when they leave.
+if (!calm) {
+  document.body.classList.add("lively");
+  const watcher = new IntersectionObserver((all) => { for (const { target, isIntersecting } of all) { target.classList.toggle("near", isIntersecting); if (isIntersecting) target.classList.add("met"); } }, { threshold: 0.2 });
+  for (const section of document.querySelectorAll(".wrap")) watcher.observe(section);
+}
 addEventListener("scroll", follow, { passive: true });
 follow();
 loadNumbers().catch(() => { for (const id of ["results", "cost", "limits"]) $(id).hidden = true; });
