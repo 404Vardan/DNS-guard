@@ -42,6 +42,7 @@ The demo runs ten events on two resolvers at once, one unprotected and one with 
 |---|---|
 | `python demo.py` | Every event on both resolvers, side by side |
 | `python run_tests.py` | All the tests |
+| `python simulate.py --final` | The full simulation, about a minute |
 | `python protocol_checks.py` | Ten pass-or-fail checks on odd replies |
 | `python real_check.py` | Logs which addresses 50 well-known sites use, until you press Ctrl+C |
 
@@ -84,7 +85,7 @@ Every decision comes with its reasons in plain English:
     then        : recheck: asked over TCP before answering -> stored
 ```
 
-The point values are our own design choices. The 0.6 threshold is a placeholder until we tune it in the simulation.
+The point values are our own design choices. The 0.6 threshold was tuned in the simulation on seeds 101 to 105, and the results use other seeds.
 
 ## What gets through
 
@@ -110,18 +111,37 @@ Some other limits matter too:
 - An attacker on the network path can interfere with TCP as well.
 - The lab assumes the attacker has already learned the query's ID and port. We test what happens after that, not how often attackers manage it.
 
+## Simulation results
+
+These are simulation results, not measurements of real traffic. Every attack counted here has already won the race against the real reply. Numbers are means over 20 seeds. The full tables, with confidence intervals and every assumption, are in [`results/summary.txt`](results/summary.txt).
+
+| Scheme | Attacks stopped | Users exposed: early / careful attacker | Normal lookups re-checked | Mean lookup |
+|---|---|---|---|---|
+| No protection | 0.0% | 100.0% / 100.0% | 0.0% | 74 ms |
+| Count rule (inspired by DNS-CPM) | 16.8% | 83.3% / 83.3% | 0.0% | 74 ms |
+| Any-change rule | 68.0% | 32.0% / 32.0% | 6.7% | 84 ms |
+| Hold-On style | 0.0% | 75.6% / 100.0% | 0.0% | 74 ms |
+| Always TCP | 100.0% | 0.0% / 0.0% | all | 159 ms |
+| **DNSGuard** | 83.9% | 24.1% / 37.1% | 1.9% | 77 ms |
+
+"Stopped" means the forged record is not in the cache at the end. "Exposed" means the user was sent the forged address, even if the cache was repaired afterwards. The stopped column is for the careful attacker, who times the forged reply to look normal.
+
+- **Always TCP protects best.** It also makes a lookup take about twice as long.
+- **The silent neighbour drags our total down.** DNSGuard stops only 9% of those. Over the other five attacks it stops 99%.
+- **The any-change rule exposes fewer users** to a careful attacker than DNSGuard does, but it re-checks over three times as many normal lookups and leaves more forged records in the cache.
+
 ## Status
 
 | Part | State |
 |---|---|
 | Resolver, detector, cache and lab forger | built and tested |
 | Terminal demo | built |
-| Simulation and tuning | next |
-| Speed test and graphs | planned |
+| Simulation and tuning | done |
+| Speed test and graphs | next |
 | Dashboard | planned |
 | Paper | planned, due 11 January 2027 |
 
-No accuracy or speed figures appear here yet, because we have not run those experiments. When we have, the numbers will come from files in `results/`.
+Every number on this page comes from a file in `results/` or from the demo output.
 
 ## Project layout
 

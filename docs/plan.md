@@ -34,7 +34,7 @@
 - A forged NXDOMAIN counts as a different answer. NXDOMAIN is cached for 30 s.
 - S4 says "A records", but the checks need CNAME and NXDOMAIN too. `wire.py` handles all three.
 - Tests write events to a temporary folder. `results/events.jsonl` holds only real runs, each with a session number.
-- Until Phase 3, the threshold is a placeholder of 0.6. The demo output is made again after tuning.
+- The threshold was a placeholder of 0.6 until Phase 3. Tuning then chose 0.6 as well.
 
 ### Decided during Phase 1, after the code review
 - An answer is learned only if its entry became `clean` or TCP confirmed it. If an audit fails, nothing is learned.
