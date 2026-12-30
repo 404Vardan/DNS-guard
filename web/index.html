@@ -73,24 +73,6 @@
 </div>
 
 <div class="paper">
-  <section class="wrap" id="score">
-    <h2>Build a suspicious reply</h2>
-    <p class="lead">These are the real scoring rules, for a site that has never changed network. Push the reply past the line.</p>
-    <div class="bench">
-      <form id="signals">
-        <label class="row"><span>Wrong guesses before it <output id="guess-count">0</output></span>
-          <input type="range" id="guesses" min="0" max="8" value="0"></label>
-        <label class="row check"><input type="checkbox" id="network"><span>It points to a network this site has never used</span></label>
-        <label class="row check"><input type="checkbox" id="fast"><span>It came much faster than this server ever answers</span></label>
-        <label class="row check"><input type="checkbox" id="ttl"><span>It wants to stay in the cache far longer than usual</span></label>
-      </form>
-      <div class="meter">
-        <div class="bar"><div id="fill"></div><div id="line"><span></span></div></div>
-        <p class="total"><strong id="total">0.00</strong> <span id="decision" role="status"></span></p>
-      </div>
-    </div>
-  </section>
-
   <section class="wrap" id="results">
     <h2>Against five other defences</h2>
     <p class="lead">Simulated attacks that had already won the race, averaged over 20 runs. These numbers are read from our results files.</p>

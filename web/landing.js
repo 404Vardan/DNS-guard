@@ -5,7 +5,7 @@ const beats = [...document.querySelectorAll(".beat")];
 const names = [...document.querySelectorAll("#names span")];
 const NAMED = [["cache", "gate"], ["cache", "server"], ["forger", "server"], ["gate"], ["server", "gate"], ["cache"], ["cache", "gate", "server", "forger"]];
 const SCHEMES = { no_protection: "No protection", count_rule: "Count rule", any_change: "Any-change rule", hold_on: "Hold-On style", always_tcp: "Always TCP", dnsguard: "DNSGuard" };
-let notes = null, scene = null, saved = null, threshold = 0.6;
+let notes = null, scene = null, saved = null;
 
 // ---------- the scene follows the scroll ----------
 
@@ -102,24 +102,6 @@ function showVerdict(off, guard, last) {
     ` in ${guard.elapsed_ms.toFixed(0)} ms, with a score of ${guard.score.toFixed(2)} against a limit of ${guard.threshold}.${ending}`);
 }
 
-// ---------- the scoring rules, as in dnsguard/detector.py ----------
-
-function weigh() {
-  const wrong = Number($("guesses").value), fast = $("fast").checked;
-  const total = Math.min(0.25 * wrong, 1.5) + ($("network").checked ? 1 : 0) + (fast ? 0.5 : 0) + ($("ttl").checked ? 0.5 : 0);
-  const over = total >= threshold - 1e-9, top = 3.5;
-  $("guess-count").textContent = wrong;
-  $("total").textContent = total.toFixed(2);
-  $("fill").style.width = `${100 * total / top}%`;
-  $("fill").classList.toggle("over", over);
-  $("line").style.left = `${100 * threshold / top}%`;
-  $("line").firstElementChild.textContent = `limit ${threshold}`;
-  $("decision").textContent = over ? "High risk. The user waits while DNSGuard asks again over TCP."
-    : fast ? "Too early. It holds the reply for a moment, in case the real one is still coming."
-    : total >= 0.25 ? "Not sure. The user gets the answer, and DNSGuard checks it over TCP in the background."
-    : "Normal. The user gets the answer at once.";
-}
-
 // ---------- numbers from the results files ----------
 
 const choice = { metric: "stopped", timing: "careful" };
@@ -173,8 +155,6 @@ function countUp(place, value) {
 
 async function loadNumbers() {
   saved = await (await fetch("/api/saved")).json();
-  threshold = saved.threshold;
-  weigh();
   buildBars();
   const mean = (name) => saved.schemes.find((row) => row.scheme === name).careful.mean_ms[0].toFixed(1);
   const { speed } = saved, off = speed["off median_ms"], guard = speed["guard median_ms"], tcp = speed["always_tcp median_ms"];
@@ -186,10 +166,7 @@ async function loadNumbers() {
 }
 
 for (const button of document.querySelectorAll("[data-event]")) { button.setAttribute("aria-pressed", "false"); button.addEventListener("click", () => attack(button)); }
-$("signals").addEventListener("input", weigh);
-$("signals").addEventListener("submit", (event) => event.preventDefault());
 addEventListener("scroll", follow, { passive: true });
-weigh();
 follow();
 loadNumbers().catch(() => { for (const id of ["results", "cost", "limits"]) $(id).hidden = true; });
 startScene().then(follow).catch((error) => { console.warn("3D is off:", error.message); document.body.classList.add("flat"); });
