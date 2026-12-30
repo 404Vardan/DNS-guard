@@ -1,6 +1,6 @@
 # 25 viva questions
 
-Vardan is Member 1. Decide who takes the other three parts. Everyone should still be able to answer questions 1, 5, 11, 17 and 25.
+The names are a suggestion, so swap parts if you like. Everyone should still be able to answer questions 1, 5, 11, 17 and 25.
 
 Say the short answer first. Add the rest only if sir asks for more.
 
@@ -24,7 +24,7 @@ A small resolver that scores each reply, asks again over TCP when the score is h
 **6. What are the four signals?**
 Wrong guesses, a network this site never used, a reply that came too fast, and a TTL far above the usual.
 
-## Member 2: how DNSGuard decides
+## Member 2 (Chandrasekhar): how DNSGuard decides
 
 **7. What happens at each level?**
 Normal: answer now. Low confidence: answer now and audit over TCP in the background. Too early: wait a moment for a second reply. High, 0.6 or more: ask over TCP before answering.
@@ -44,7 +44,7 @@ In the demo, `shop.test` always used network 10.1. A fake from 10.66 gives about
 **12. Why listen for one more second after answering?**
 The real reply often still arrives. Two different answers to one question is strong evidence, so we remove the record and ask over TCP. The late reply itself is never stored.
 
-## Member 3: TCP, the lab and the experiment
+## Member 3 (Abhinav): TCP, the lab and the experiment
 
 **13. Does TCP prove that the answer is real?**
 No. It makes a blind forgery much harder, because the attacker must also guess sequence numbers. An attacker on the network path could still interfere. Only DNSSEC proves who wrote the answer.
@@ -64,7 +64,7 @@ No. Our own resolver tells it the port and ID, and it only sends to 127.0.0.1. I
 **18. What did the simulation test?**
 30,000 lookups per run, 20 runs, six attack types and two attacker timings. Every counted attack had already won the race. All six schemes got exactly the same packets.
 
-## Member 4: results and limits
+## Member 4 (Sufiyan): results and limits
 
 **19. What is the main result?**
 DNSGuard stopped 83.9% of the attacks and made 1.9% of normal lookups wait. The rule that only counts guesses stopped 16.8%.

@@ -2,6 +2,7 @@
 
     python dashboard.py               stop with Ctrl+C
     python dashboard.py --port 8090   if 8080 is taken
+    python dashboard.py --open        also opens your browser
 
 It works without internet. "Live demo" runs real packets on this computer and
 counts only what happened since the start or the last reset. "Saved results"
@@ -11,6 +12,7 @@ import argparse
 import json
 import statistics
 import threading
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -181,12 +183,16 @@ def make_server(port=8080, events_path=RESULTS / "events.jsonl", window_ms=1000)
 def main():
     parser = argparse.ArgumentParser(description="DNSGuard demo page")
     parser.add_argument("--port", type=int, default=8080)
-    port = parser.parse_args().port
+    parser.add_argument("--open", action="store_true", help="also open it in your browser")
+    options = parser.parse_args()
+    port = options.port
     try:
         server = make_server(port)
     except OSError:
         raise SystemExit(f"Port {port} is in use. Try: python dashboard.py --port {port + 10}")
     print(f"Open http://{LOCAL}:{port} in a browser. Press Ctrl+C to stop.", flush=True)
+    if options.open:  # the port is already open, so an early request just waits
+        webbrowser.open(f"http://{LOCAL}:{port}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

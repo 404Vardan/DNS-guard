@@ -44,10 +44,10 @@ You need Python 3.11 or newer. The resolver, demo, simulation and dashboard need
    python demo.py
    ```
 
-4. Open the project page, then go to http://127.0.0.1:8080. Press Ctrl+C in the terminal to stop it.
+4. Open the 3D project page. On Windows you can double-click `start_dnsguard.bat` instead. Press Ctrl+C in the terminal to stop it.
 
    ```powershell
-   python dashboard.py
+   python dashboard.py --open
    ```
 
 If Windows says `python` was not found, use `py` instead. If port 8080 is taken, add `--port 8090`.
@@ -191,7 +191,7 @@ DNSGuard added 0.7 ms to the median. Scoring one reply takes about 5 microsecond
 | Graphs | done |
 | Real-site check | first report done, still collecting |
 | Dashboard and 3D project page | done |
-| [Paper](paper/DNSGuard_Paper.pdf) | drafted; names to be added |
+| [Paper](paper/DNSGuard_Paper.pdf) | written |
 
 Every number on this page comes from a file in `results/` or from the demo output.
 
@@ -227,5 +227,5 @@ None of the single parts is new. The closest work is **POPS** (Afek et al., USEN
 ---
 
 <div align="center">
-<sub>Team 10 · Computer Networks PBL · Woxsen University</sub>
+<sub>Team 10, B.Tech CSE (AIML) Rhinos · Computer Networks PBL · Woxsen University</sub>
 </div>

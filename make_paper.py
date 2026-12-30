@@ -1,6 +1,10 @@
 """Build the paper from sir's IEEE sample file.
 
-    python make_paper.py          writes paper/DNSGuard_Paper.docx, and a PDF if Word is installed
+    python make_paper.py
+
+writes paper/DNSGuard_Paper.docx, and a PDF if Word is installed. That copy is
+public, so it has no roll numbers. If team_private.json exists, a second copy
+with the roll numbers goes to submission/. Neither of those is on GitHub.
 
 The words are in paper_text.py. Every result is read from results/, so running
 the experiments again and then this file keeps the paper correct.
@@ -35,6 +39,7 @@ from simulate import CONFIG, FINAL_SEEDS, LOSS_SEEDS, MAIN_SCHEMES, TUNING_SEEDS
 
 HERE = Path(__file__).parent
 RESULTS, FIGURES, PAPER = HERE / "results", HERE / "figures", HERE / "paper"
+HAND_IN, TEAM = HERE / "submission", HERE / "team_private.json"  # {name: roll number}
 SAMPLE = HERE / "reference" / "IEEE_Sample_Research_Paper.docx"
 FULL_COLUMN = 4860  # twentieths of a point
 
@@ -348,12 +353,15 @@ def scoring_code():
                      for name in names).splitlines()
 
 
-def write_paper(path):
+def author_line(rolls):
+    return ", ".join(f"{name} ({rolls[name]})" if rolls else name for name in words.AUTHORS)
+
+
+def write_paper(path, rolls=None):
     page = Page(numbers())
     page.paragraph(words.TITLE, "center", size=24)
-    page.paragraph(words.AUTHORS, "center", size=11)
+    page.paragraph(author_line(rolls), "center", size=11)
     page.paragraph(words.DEPARTMENT, "center", italic=True)
-    page.paragraph(words.EMAILS, "center")
     page.section_break()
     page.labelled("Abstract—", words.ABSTRACT)
     page.labelled("Index Terms—", words.INDEX_TERMS)
@@ -427,10 +435,15 @@ def main():
         raise SystemExit(f"Put sir's sample file here first: {SAMPLE}")
     PAPER.mkdir(exist_ok=True)
     draw_diagram(PAPER / "architecture.png")
-    target = PAPER / "DNSGuard_Paper.docx"
-    write_paper(target)
-    print("wrote", target.relative_to(HERE))
-    print("PDF", make_pdf(target))
+    copies = [(PAPER, None)]
+    if TEAM.exists():
+        HAND_IN.mkdir(exist_ok=True)
+        copies.append((HAND_IN, json.loads(TEAM.read_text(encoding="utf-8"))))
+    for folder, rolls in copies:
+        target = folder / "DNSGuard_Paper.docx"
+        write_paper(target, rolls)
+        print("wrote", target.relative_to(HERE), "with" if rolls else "without", "roll numbers")
+        print("PDF", make_pdf(target))
 
 
 if __name__ == "__main__":
