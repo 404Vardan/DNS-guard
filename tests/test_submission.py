@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 import make_submission
@@ -9,7 +10,10 @@ import make_submission
 class Submission(unittest.TestCase):
     def test_everything_needed_is_in_and_our_notes_are_not(self):
         with tempfile.TemporaryDirectory() as folder:
-            names = make_submission.pack(Path(folder) / "x.zip")
+            target = Path(folder) / "x.zip"
+            names = make_submission.pack(target)
+            with zipfile.ZipFile(target) as file:
+                self.assertNotIn(b"\r", file.read("DNSGuard/results/main.csv"))
         for needed in ("README.md", "demo.py", "dashboard.py", "web/three.min.js", "results/main.csv",
                        "dnsguard/detector.py", "tests/test_wire.py", "docs/assets/landing.jpg",
                        *make_submission.PAPERS):

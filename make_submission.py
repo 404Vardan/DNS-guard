@@ -20,7 +20,8 @@ def git(*command):
 
 
 def pack(target):
-    git("archive", "--format=zip", "--prefix=DNSGuard/", f"--output={target}", "HEAD", "--", ".",
+    # Without this, Git on Windows would change the line endings of the result files.
+    git("-c", "core.autocrlf=false", "archive", "--format=zip", "--prefix=DNSGuard/", f"--output={target}", "HEAD", "--", ".",
         *(f":(exclude){name}" for name in LEFT_OUT))
     with zipfile.ZipFile(target) as file:
         return [name for name in file.namelist() if not name.endswith("/")]

@@ -250,6 +250,8 @@ Seeds run in parallel processes, leaving one core free. Commands: `--quick`, `--
 - [x] Make the PDF with Word and look at every page. **CHECKPOINT.**
 
 ### Task 14: documents and `submission/`
-- [ ] `README.md`, `docs/explain.md`, `docs/viva.md` (25 questions), `docs/demo_script.md` (3 minutes).
-- [ ] Build `submission/` without `MASTER_PROMPT.md`, unzip it in a clean folder and run it. A teammate repeats this on a second laptop.
-- [ ] Go through S13 line by line, then the quiz.
+- [x] `README.md`, `docs/explain.md`, `docs/viva.md` (25 questions), `docs/demo_script.md` (3 minutes).
+- [x] Build `submission/` without `MASTER_PROMPT.md`, unzip it in a clean folder and run it (30 Dec, bare Python, all passed).
+- [ ] After the names are in: build it again. A teammate unzips and runs it on a second laptop.
+- [x] Go through S13 line by line. Still open: roll numbers, second laptop.
+- [ ] The quiz.
