@@ -34,6 +34,7 @@ class Message:
     qtype: int
     qclass: int
     records: list
+    truncated: bool = False  # the server says: too long for UDP, ask over TCP
 
 
 # ---------- building ----------
@@ -145,7 +146,8 @@ def parse(data):
         record, offset = _read_record(data, offset)
         if record:
             records.append(record)
-    return Message(txid, bool(flags & 0x8000), flags & 0xF, qname, qtype, qclass, records)
+    return Message(txid, bool(flags & 0x8000), flags & 0xF, qname, qtype, qclass, records,
+                   bool(flags & 0x0200))
 
 
 def answer_for(message, name):

@@ -104,8 +104,25 @@ def live_numbers():
         "score_us": round(speed["guard", "microseconds_per_score"]),
         "checks": len(checks), "checks_ok": "all" if all(checks) else sum(checks),
         "real_hours": real["hours"], "real_judged": round(real["judged"]),
-        "real_rechecked": round(real["rechecked"]), "real_failed": round(real["failed"]),
-        "real_share": 100 * real["rechecked"] / max(1, real["judged"]),
+        "real_rechecked": round(real["rechecked"]),
+    } | web_numbers()
+
+
+def web_numbers():
+    """DNSGuard on real sites, from live_check.py."""
+    with open(RESULTS / "live_check_report.csv", encoding="utf-8", newline="") as file:
+        web = {row["metric"]: float(row["value"]) for row in csv.DictReader(file)}
+    with open(RESULTS / "live_check.csv", encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file))
+    share = lambda metric: 100 * web[metric] / web["judged"]
+    return {
+        "web_server": rows[0]["server"], "web_rounds": max(int(row["round"]) for row in rows),
+        "web_lookups": round(web["lookups"]), "web_failed": round(web["failed"]),
+        "web_failed_site": " and ".join(sorted({row["site"] for row in rows if row["source"] == "error"})),
+        "web_judged": round(web["judged"]), "web_rechecked": share("rechecked"),
+        "web_held": share("held"), "web_audited": share("audited"),
+        "web_ttl": share("signal ttl_jump"), "web_fast": share("signal too_fast"),
+        "web_guard": web["guard median_ms"], "web_plain": web["plain median_ms"],
     }
 
 

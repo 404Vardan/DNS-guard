@@ -1,10 +1,10 @@
-"""The project page (/) and the demo (/demo), at http://127.0.0.1:8080.
+"""The project page (/), the demo (/demo) and DNSGuard on real sites (/real), at http://127.0.0.1:8080.
 
     python dashboard.py               stop with Ctrl+C
     python dashboard.py --port 8090   if 8080 is taken
     python dashboard.py --open        also opens your browser
 
-It works without internet. "Live demo" runs real packets on this computer and
+It works without internet, except /real. "Live demo" runs real packets on this computer and
 counts only what happened since the start or the last reset. "Saved results"
 shows the files in results/. The two are never mixed.
 """
@@ -16,13 +16,18 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from dnsguard.scenarios import EVENTS, Lab
+from dnsguard.scenarios import EVENTS, Lab, is_warm_up
+from guard import MEMORY, Guard, GuardError, clean_name
+from real_check import SITES
 from simulate import MAIN_SCHEMES, TIMINGS, frozen_threshold, interval, load
 
 HERE = Path(__file__).parent
 RESULTS, FIGURES, PAGE = HERE / "results", HERE / "figures", HERE / "dashboard.html"
-LANDING = HERE / "web" / "index.html"
+LANDING, REAL = HERE / "web" / "index.html", HERE / "web" / "real.html"
+PAGES = {"/": LANDING, "/demo": PAGE, "/real": REAL}
+SITE_EVENTS = ("normal", "flood", "single", "neighbour", "silent_new_site", "silent_neighbour")
 WEB = {"landing.css": "text/css; charset=utf-8", "landing.js": "text/javascript; charset=utf-8",
+       "real.css": "text/css; charset=utf-8", "real.js": "text/javascript; charset=utf-8",
        "scene.js": "text/javascript; charset=utf-8", "three.min.js": "text/javascript; charset=utf-8",
        "saira.woff2": "font/woff2"}
 LOCAL = "127.0.0.1"
@@ -46,7 +51,7 @@ def count_events(path, start, session):
         whole_lines = file.read().rpartition(b"\n")[0]  # the last one may be half written
         for line in whole_lines.splitlines():
             event = json.loads(line)
-            if event["session"] != session or event["site"].startswith("warm"):
+            if event["session"] != session or is_warm_up(event["site"]):
                 continue  # another program, or our own warm-up
             counters["rejected"] += event["rejected"]
             if event["type"] == "lookup":
@@ -84,6 +89,7 @@ class Dashboard:
     def __init__(self, events_path, window_ms):
         self.events_path, self.window_ms = Path(events_path), window_ms
         self.busy, self.last = threading.Lock(), None
+        self.guard = Guard(memory=MEMORY)  # goes online only when a real site is asked for
         self._new_lab()
 
     def _new_lab(self):
@@ -112,13 +118,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json({"error": "This page only works on this computer."}, 403)
         figure = self.path.removeprefix("/figures/")
         web = self.path.removeprefix("/web/")
-        if self.path in ("/", "/demo"):
-            page = LANDING if self.path == "/" else PAGE
-            self._send(page.read_bytes(), "text/html; charset=utf-8")
+        if self.path in PAGES:
+            self._send(PAGES[self.path].read_bytes(), "text/html; charset=utf-8")
         elif self.path.startswith("/web/") and web in WEB:
             self._send((LANDING.parent / web).read_bytes(), WEB[web])
         elif self.path == "/api/state":
             self._send_json(self.server.dashboard.state())
+        elif self.path == "/api/sites":
+            self._send_json(SITES)
         elif self.path == "/api/saved":
             self._send_json(saved_results())
         elif self.path.startswith("/figures/") and figure in CAPTIONS:
@@ -129,6 +136,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._from_this_page():
             return self._send_json({"error": "This page only works on this computer."}, 403)
+        if self.path in ("/api/ask", "/api/attack"):
+            return self._real_site()
         dashboard, name = self.server.dashboard, self.path.removeprefix("/api/run/")
         if self.path != "/api/reset" and name not in EVENTS:
             return self._send_json({"error": "There is no such event."}, 404)
@@ -140,6 +149,30 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             dashboard.busy.release()
         self._send_json(state)
+
+    def _real_site(self):
+        """/api/ask: a real lookup. /api/attack: attack a copy of its answer, in the lab."""
+        dashboard = self.server.dashboard
+        try:
+            size = int(self.headers.get("Content-Length") or 0)
+            asked = json.loads(self.rfile.read(min(max(size, 0), 2000)))
+            site = clean_name(asked["site"])
+            if self.path == "/api/ask":
+                return self._send_json(dashboard.guard.ask(site, bool(asked.get("fresh"))))
+            name, ips = asked["event"], dashboard.guard.answers.get(site)
+            if name not in SITE_EVENTS or not ips:
+                raise ValueError
+        except GuardError as problem:
+            return self._send_json({"error": str(problem)}, 400)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return self._send_json({"error": "Look the site up first, then pick an attack."}, 400)
+        if not dashboard.busy.acquire(blocking=False):
+            return self._send_json({"error": "Another event is still running."}, 409)
+        try:
+            result = dashboard.lab.run_site(name, site, ips)
+        finally:
+            dashboard.busy.release()
+        self._send_json(result)
 
     def _from_this_page(self):
         """Refuse other websites that try to use our page through the browser."""
@@ -172,6 +205,7 @@ class Server(ThreadingHTTPServer):
         super().server_close()
         if hasattr(self, "dashboard"):
             self.dashboard.lab.close()
+            self.dashboard.guard.close()
 
 
 def make_server(port=8080, events_path=RESULTS / "events.jsonl", window_ms=1000):

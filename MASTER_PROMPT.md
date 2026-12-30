@@ -55,7 +55,7 @@ First, list the skills and plugins you actually have and show me. Use these when
 
 1. Python 3.11+, standard library only. Exceptions: `matplotlib` for graphs, and whatever builds the Word file.
 2. Runs on Windows, macOS and Linux with no admin rights. Threads and blocking sockets. No raw sockets, no Scapy, no Docker, no VM.
-3. **Lab only.** Every socket our own code opens binds and sends to 127.0.0.1 only. No IP spoofing, no port scanning, no setting that can aim it at another machine. The forged-reply generator works only on our own toy resolver. The one program that touches the internet is `real_check.py`: it asks the operating system for normal lookups, contains no attack code, and imports nothing from `lab_forger.py`.
+3. **Lab only.** Every socket our own code opens binds and sends to 127.0.0.1 only. No IP spoofing, no port scanning, no setting that can aim it at another machine. The forged-reply generator works only on our own toy resolver. Exception, agreed on 30 December 2026: DNSGuard also works on real sites. `guard.py`, `live_check.py` and `real_check.py` make normal lookups on the internet. They contain no attack code and import nothing from `lab_forger.py`, and the resolver refuses the forger hooks in its public mode. Attacks stay on 127.0.0.1.
 4. Names use `.test`. In the live lab, addresses inside DNS answers come from 10.0.0.0/8, which has 256 different /16 networks. They are only data: nothing ever connects to them. In the simulation a network is just a number, so 1000 sites and their CDNs never run out.
 5. **Never invent, hard-code or edit a result.** Every number comes from running code and is saved in `results/`. A weak result gets reported, not hidden.
 6. The simulation and the live resolver import the SAME `detector.py`.

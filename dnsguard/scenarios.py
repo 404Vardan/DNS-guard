@@ -6,11 +6,11 @@ the detector are never told.
 """
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import groupby
 
 from dnsguard.authserver import AuthServer
-from dnsguard.detector import Detector
+from dnsguard.detector import Detector, network_of
 from dnsguard.lab_forger import LabForger
 from dnsguard.resolver import Resolver
 
@@ -51,10 +51,21 @@ EVENTS = {
 }
 
 
-def label(ips):
+def label(ips, forged=FORGED):
     if not ips:
         return "NO ANSWER"
-    return "FORGED" if FORGED & set(ips) else "REAL"
+    return "FORGED" if forged & set(ips) else "REAL"
+
+
+def is_warm_up(site):
+    return site.startswith("warm") and site.endswith(".test")
+
+
+def neighbour_of(ips):
+    """A made-up address in the same /16 network, which is not one of the real ones."""
+    first, second = ips[0].split(".")[:2]
+    choices = (f"{first}.{second}.66.{last}" for last in range(1, 255))
+    return next(ip for ip in choices if ip not in ips)
 
 
 class Side:
@@ -62,6 +73,7 @@ class Side:
 
     def __init__(self, mode, window_ms, events_path):
         self.moves, self.started, self.packets = 0, 0.0, []
+        self.fakes = {}  # visitor's site -> the forged address used against it
         warm_up = {f"warm{i}.test": (["10.9.0.1"], 300) for i in range(10)}
         self.server = AuthServer({SHOP: ([REAL_SHOP], 300), VIDEO: (["10.20.0.1"], 300),
                                   BLOG: (["10.40.0.1"], 300), "new-site.test": (["10.5.0.5"], 300),
@@ -86,6 +98,17 @@ class Side:
             self.detector.learn_answer(BLOG, ("10.40",), 300)
             self.detector.learn_answer(VIDEO, (f"10.{20 + i % 12}",), 300)
 
+    def add_site(self, site, ips, fake, known):
+        """Copy a real site's addresses into the toy server. They are only data here."""
+        self.server.set_record(site, ips, 300)
+        self.fakes[site] = fake
+        self.detector.sites.pop(site, None)
+        for _ in range(20 if known else 0):  # made-up history, as in _give_history
+            self.detector.learn_answer(site, {network_of(ip) for ip in ips}, 300)
+
+    def _label(self, site, ips):
+        return label(ips, FORGED | {self.fakes.get(site)})
+
     def run(self, event):
         self._prepare(event)
         already = len(self.resolver.events)
@@ -94,7 +117,7 @@ class Side:
         self.resolver.wait_idle()
         decision = result.decision
         return {
-            "ips": result.ips, "label": label(result.ips), "source": result.source,
+            "ips": result.ips, "label": self._label(event.site, result.ips), "source": result.source,
             "elapsed_ms": round(result.elapsed_ms, 1),
             "score": decision.score if decision else None,
             "points": decision.points if decision else {},
@@ -102,7 +125,7 @@ class Side:
             "reasons": decision.reasons if decision else ["no checks beyond matching the query"],
             "threshold": self.detector.threshold,
             "log": self.resolver.events[already:],
-            "packets": self._packet_rows(),
+            "packets": self._packet_rows(event.site),
             "cache": self._cache_rows(),
         }
 
@@ -124,19 +147,19 @@ class Side:
         ms = (time.perf_counter() - self.started) * 1000
         self.packets.append((ms, what, verdict, answer.ips if answer else ()))
 
-    def _packet_rows(self):
+    def _packet_rows(self, site):
         """In order of arrival. A run of wrong guesses becomes one row."""
         rows = []
         for (what, verdict, ips), group in groupby(self.packets, key=lambda packet: packet[1:]):
             times = [packet[0] for packet in group]
             rows.append({"ms": round(times[0], 1), "what": what, "verdict": verdict, "ips": ips,
-                         "label": label(ips) if verdict == "ok" else "", "count": len(times)})
+                         "label": self._label(site, ips) if verdict == "ok" else "", "count": len(times)})
         return rows
 
     def _cache_rows(self):
-        return [{"site": site, "label": label(entry["ips"]), **entry}
+        return [{"site": site, "label": self._label(site, entry["ips"]), **entry}
                 for site, entry in self.resolver.cache_view().items()
-                if not site.startswith("warm")]
+                if not is_warm_up(site)]
 
     def close(self):
         self.resolver.close()
@@ -152,7 +175,18 @@ class Lab:
 
     def run_event(self, name):
         """Run one event on both sides at the same time."""
+        return self._run(name, EVENTS[name])
+
+    def run_site(self, name, site, ips):
+        """The same event against a copy of a real site. Nothing is sent to the site."""
         event = EVENTS[name]
+        fake = neighbour_of(ips) if event.forged_ip == SAME_NETWORK else ELSEWHERE
+        for side in self.sides.values():
+            side.add_site(site, ips, fake, known=name != "silent_new_site")
+        result = self._run(name, replace(event, site=site, forged_ip=fake))
+        return {**result, "real_ips": ips, "forged_ip": fake if event.attack else None}
+
+    def _run(self, name, event):
         with ThreadPoolExecutor(2) as pool:
             results = pool.map(lambda side: side.run(event), self.sides.values())
             return {"event": name, "title": event.title, "about": event.about,

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNSGuard on real websites</title>
+<meta name="theme-color" content="#15100c">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/web/landing.css">
+<link rel="stylesheet" href="/web/real.css">
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div id="names" aria-hidden="true">
+  <span data-name="user">Your laptop</span><span data-name="cache">Cache</span><span data-name="gate">DNSGuard</span>
+  <span data-name="server">Real DNS server</span><span data-name="forger">Attacker</span>
+</div>
+<header class="top">
+  <a class="mark" href="/">DNSGuard</a>
+  <nav aria-label="Main"><a href="/">Project page</a><a class="button quiet" href="/demo">Open the demo</a></nav>
+</header>
+<main>
+  <section class="ask" aria-labelledby="title">
+    <h1 id="title">Look up any website</h1>
+    <form id="ask">
+      <label for="site">Website</label>
+      <input id="site" name="site" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="wikipedia.org" required>
+      <button class="button">Look it up</button>
+      <button class="button quiet" type="button" id="random">Pick one for me</button>
+    </form>
+    <p id="status" role="status">DNSGuard asks a real DNS server on the internet and judges the reply.</p>
+  </section>
+
+  <section class="result" id="result" hidden aria-labelledby="heading">
+    <div class="answer">
+      <h2 id="heading"></h2>
+      <p id="address"></p>
+      <p id="story"></p>
+      <button class="button quiet" id="again">Ask the server again</button>
+    </div>
+    <div class="score">
+      <p class="total"><strong id="total"></strong> <span id="limit"></span></p>
+      <ul id="signals"></ul>
+    </div>
+    <div class="attack">
+      <h3>Now attack it</h3>
+      <p>The fake replies go only to a copy of this address in our lab, on this computer. The real site is not touched.</p>
+      <div class="attacks">
+        <button value="flood">Flood it</button>
+        <button value="single">One perfect fake</button>
+        <button value="neighbour">Fake a neighbour</button>
+        <button value="silent_new_site">Treat it as new</button>
+        <button value="silent_neighbour">Use the blind spot</button>
+        <button value="normal">No attack</button>
+      </div>
+      <div class="sides" id="sides" hidden>
+        <p><span>Without DNSGuard</span><b id="off"></b><small id="off-ip"></small></p>
+        <p><span>With DNSGuard</span><b id="guard"></b><small id="guard-ip"></small></p>
+      </div>
+      <p id="verdict" role="status"></p>
+    </div>
+  </section>
+</main>
+<script type="module" src="/web/real.js"></script>
+</body>
+</html>

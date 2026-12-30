@@ -1,7 +1,8 @@
 """A small caching resolver that matches its reaction to the risk.
 
 Modes: "off" takes the first matching reply, "guard" is DNSGuard, and
-"always_tcp" never uses UDP. Everything stays on 127.0.0.1.
+"always_tcp" never uses UDP. Everything stays on 127.0.0.1, except with
+public=True: then it asks a real DNS server, and the forger hooks are refused.
 """
 import json
 import secrets
@@ -64,11 +65,13 @@ class Exchange:
             sock.close()
 
 
-def check_reply(query, data, sender):
+def check_reply(query, data, sender, public=False):
     """The basic checks. Returns (verdict, message).
 
     "wrong_guess" means that only the ID or the letter case is wrong, which
     is what a guessing forger produces. No score can rescue a failed reply.
+    Real servers also send replies that hold no address for us, or are cut
+    short. With public=True those are "ask_tcp".
     """
     if sender not in query.senders:
         return "reject", None
@@ -82,6 +85,8 @@ def check_reply(query, data, sender):
     if message.txid != query.txid or message.qname != query.name:
         return "wrong_guess", None
     has_answer = message.rcode == 0 and wire.answer_for(message, query.name)[0]
+    if public and (message.truncated or not has_answer and message.rcode != wire.NXDOMAIN):
+        return "ask_tcp", None
     if not has_answer and message.rcode != wire.NXDOMAIN:
         return "reject", None
     return "ok", message
@@ -97,15 +102,22 @@ def to_answer(message, name, reply_ms=0.0):
 class Resolver:
     def __init__(self, upstream, mode="guard", detector=None, lab=False, host=LOCAL,
                  on_query_sent=None, forger_address=None, on_packet=None, events_path=None,
-                 udp_wait_ms=800, tries=3, window_ms=1000, tcp_wait_ms=1000):
+                 udp_wait_ms=800, tries=3, window_ms=1000, tcp_wait_ms=1000,
+                 public=False):
         if mode not in ("off", "guard", "always_tcp"):
             raise ValueError(f"unknown mode {mode!r}")
         addresses = [upstream] + ([forger_address] if forger_address else [])
-        if host != LOCAL or any(address[0] != LOCAL for address in addresses):
+        away = any(address[0] != LOCAL for address in addresses)
+        if public and (lab or on_query_sent or forger_address):
+            raise ValueError("a public resolver never works with the forger")
+        if away and public and upstream[1] != 53:
+            raise ValueError("a public resolver only talks to DNS servers, on port 53")
+        if host != LOCAL or away and not public:
             raise ValueError("this lab resolver only works on 127.0.0.1")
         if (on_query_sent or forger_address) and not lab:
             raise ValueError("the forger hooks need lab=True")
-        self.upstream, self.mode = tuple(upstream), mode
+        self.upstream, self.mode, self.public = tuple(upstream), mode, public
+        self.bind_to = "0.0.0.0" if away else LOCAL
         self.detector = detector or Detector()
         self.on_query_sent = on_query_sent
         self.on_packet = on_packet  # only watches: (what, verdict, answer)
@@ -175,6 +187,8 @@ class Resolver:
             reply = None
         if reply is None:
             self._finish(site, exchange)
+            if self.public:
+                return self._answer_by_tcp(site, version, None, None)
             return Result((), wire.SERVFAIL, "error")
         if self.mode == "off":
             self._finish(site, exchange)
@@ -363,6 +377,8 @@ class Resolver:
                 verdict, answer = self._receive(site, exchange, deadline)
                 if verdict == "ok":
                     return answer
+                if verdict == "ask_tcp":
+                    return None
                 if verdict == "timeout":
                     break
         return None
@@ -387,7 +403,7 @@ class Resolver:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, RECEIVE_BUFFER)
         for _ in range(100):
             try:
-                sock.bind((LOCAL, 1024 + secrets.randbelow(65536 - 1024)))
+                sock.bind((self.bind_to, 1024 + secrets.randbelow(65536 - 1024)))
                 return sock
             except OSError:
                 continue  # that port is taken or reserved
@@ -411,13 +427,13 @@ class Resolver:
             except OSError:
                 continue  # Windows reports "port closed" here; just keep waiting
             reply_ms = (time.perf_counter() - sent) * 1000
-            verdict, message = check_reply(query, data, sender)
+            verdict, message = check_reply(query, data, sender, self.public)
             if verdict == "ok" and sock is not exchange.tries[-1][0]:
                 verdict = "wrong_guess"  # it answers an ID we have given up on
             answer = to_answer(message, site, reply_ms) if verdict == "ok" else None
             self._show_packet("udp reply", verdict, answer)
-            if verdict == "ok":
-                return "ok", answer
+            if verdict in ("ok", "ask_tcp"):
+                return verdict, answer
             if verdict == "wrong_guess":
                 exchange.wrong += 1
                 return "wrong_guess", None

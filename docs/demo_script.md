@@ -4,7 +4,7 @@ The names are a suggestion, so swap parts if you like. They match the parts in `
 
 ## Before sir comes in
 
-1. Plug in the laptop and close other programs. The internet is not needed.
+1. Plug in the laptop and close other programs. Only the real-site part needs the internet.
 2. Start the page, and leave the window open:
 
    ```powershell
@@ -30,6 +30,16 @@ The names are a suggestion, so swap parts if you like. They match the parts in `
 
 Wait for each result to appear before you talk about it. The page listens for one second after each lookup, so a click takes a little over a second.
 
+## If sir wants to try his own website
+
+Open http://127.0.0.1:8080/real and let him type any site.
+
+1. "This is a real lookup. DNSGuard asked a public DNS server on the internet and scored its reply."
+2. Click **Ask the server again**. "Now it has seen this site before, so it can start to compare."
+3. Let him pick an attack. "The fake goes only to a copy of this address in our lab, never to the real site."
+
+In a terminal, `python guard.py --random 10` does the same for ten sites. If the college network blocks outside DNS servers, use a phone hotspot or stay with the lab events.
+
 ## If something breaks
 
 | Problem | Do this |
@@ -37,6 +47,6 @@ Wait for each result to appear before you talk about it. The page listens for on
 | The page does not open | Press Enter on `python demo.py`. It shows the same events in the terminal in about 10 seconds. |
 | Port 8080 is taken | `python dashboard.py --port 8090`, and use 8090 in the address |
 | The 3D scene is slow or blank | Go straight to `/demo`. It has no 3D. |
-| Nothing works | Play `DNSGuard_3D_demo.mp4` from the submission folder, or show the graphs in `figures/` and the table in the README |
+| Nothing works | Show the graphs in `figures/` and the table in the README |
 
 Do not promise a number for the live demo. The timings change a little each run; the REAL and FORGED results are what matter.

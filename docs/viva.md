@@ -1,6 +1,6 @@
-# 25 viva questions
+# 26 viva questions
 
-The names are a suggestion, so swap parts if you like. Everyone should still be able to answer questions 1, 5, 11, 17 and 25.
+The names are a suggestion, so swap parts if you like. Everyone should still be able to answer questions 1, 5, 11, 17, 25 and 26.
 
 Say the short answer first. Add the rest only if sir asks for more.
 
@@ -86,6 +86,9 @@ We tuned the threshold on seeds 101 to 105 and froze it. The results use seeds 1
 
 **25. What are the limits, and what would you do next?**
 The traffic is made up, some users get the fake before the repair, and the real-site log has no attacks in it. Next we would add DNSSEC checks and try the detector inside a real resolver such as Unbound.
+
+**26. Can it be used in real life?**
+Yes, as a prototype. It answers for real websites and can be the DNS server for programs on one laptop. It checks only the path from the laptop to the public DNS server, it scores only IPv4 answers, and it needs much longer testing. For daily use, encrypted DNS or DNSSEC is the stronger choice.
 
 ## If you do not know the answer
 

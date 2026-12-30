@@ -75,8 +75,18 @@ class Paper(unittest.TestCase):
             return average("real_check_report.csv", digits, metric=metric)
         self.has(f"was {live('off')} ms without protection, {live('guard')} ms with DNSGuard and "
                  f"{live('always_tcp')} ms with TCP",
-                 f"After {real('hours', 1)} hours the log held {real('judged')} lookups that could be "
-                 f"judged, and {real('rechecked')} of them")
+                 f"over {real('hours', 1)} hours, {real('rechecked')} of {real('judged')} lookups")
+
+    def test_real_mode_numbers_match_the_rows(self):
+        with open(HERE / "results" / "live_check.csv", encoding="utf-8", newline="") as file:
+            rows = [row for row in csv.DictReader(file) if row["level"] and int(row["history"]) >= 3]
+
+        def share(test):
+            return f"{100 * sum(map(test, rows)) / len(rows):.1f}%"
+        self.has(f"Of {len(rows)} lookups with enough history, {share(lambda r: r['level'] == 'high')} waited "
+                 f"for TCP, {share(lambda r: r['level'] == 'too_early')} were held briefly and "
+                 f"{share(lambda r: r['level'] == 'low_confidence')} were audited",
+                 f"TTL signal fired in {share(lambda r: float(r['ttl_jump']) > 0)}")
 
     def test_table_two_matches_the_files(self):
         schemes = ("no_protection", "count_rule", "any_change", "hold_on", "always_tcp", "dnsguard")

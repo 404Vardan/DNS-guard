@@ -97,7 +97,8 @@ IMPLEMENTATION = [
     "library only. Matplotlib draws the graphs. The detector has no sockets and no clock, so the live "
     "resolver and the simulation run the same scoring code. TCP follows the usual two-byte length format @rfc7766. "
     "All lab sockets use 127.0.0.1, and the forger works only because our own resolver tells it the "
-    "port and identifier.",
+    "port and identifier. The same resolver also has a real mode. It asks a public DNS server about any site and can "
+    "serve other programs on the same computer. In that mode it refuses the forger.",
     "Simulation. Every number in this paragraph is an assumption, not a measurement. There are {sites} "
     "sites with Zipf popularity (exponent {zipf}) and {servers} servers with a base delay of {base_low} to "
     "{base_high} ms. A share of {cdn}% of sites use {cdn_low} to {cdn_high} networks and the rest use one. "
@@ -156,15 +157,18 @@ RESULTS_3 = [
     "only. These lookups were for known sites and none looked suspicious, so this is DNSGuard's cheapest "
     "case. Scoring one reply took about {score_us} microseconds. These are the speeds of a Python prototype. "
     "In {checks} further pass-or-fail checks with malformed, mismatched and ordinary replies, {checks_ok} passed.",
-    "C. Real sites. To see how often the new-network signal would trouble normal users, we logged the "
-    "addresses of {real_sites} well-known sites through the operating system's own resolver. After {real_hours} "
-    "hours the log held {real_judged} lookups that could be judged, and {real_rechecked} of them "
-    "({real_share}%) would have been re-checked. Another {real_failed} lookups failed. This log is short, contains no attacks, and does not test TTL or timing.",
-    "D. Where it fails. The traffic is synthetic and the weights are ours. A new site gives the detector no "
+    "C. Real sites. DNSGuard then asked the public server {web_server} for {real_sites} well-known sites, in "
+    "{web_rounds} rounds with empty caches. Nobody was attacking, so every alarm is a cost. {web_failed} of {web_lookups} lookups failed, all for {web_failed_site}. Of {web_judged} "
+    "lookups with enough history, {web_rechecked}% waited for TCP, {web_held}% were held briefly and {web_audited}% "
+    "were audited in the background. The median time was {web_guard} ms, against {web_plain} ms for the same "
+    "resolver without protection. The TTL signal fired in {web_ttl}% and the too-fast signal in {web_fast}% of these "
+    "lookups. This was one network and one short run. In a separate log of the operating system's "
+    "own lookups over {real_hours} hours, {real_rechecked} of {real_judged} lookups would have been re-checked.",
+    "D. Where it fails. The attacks are synthetic and the weights are ours. A new site gives the detector no "
     "history: a silent forgery there raises no signal, reaches the user, and is removed only if the audit "
     "succeeds. A silent neighbour attack on a known site usually stays until the record expires. Some users are always exposed "
     "before a repair. Listening for one more second also keeps a port open longer, which gives "
-    "an attacker more time to guess.",
+    "an attacker more time to guess. In the real mode only the path to the public server is checked, not that server's own cache.",
 ]
 
 CONCLUSION = [
@@ -180,9 +184,9 @@ CONCLUSION = [
 ]
 
 ACKNOWLEDGMENT = (
-    "We used Claude, an AI assistant made by Anthropic, to help write the program code, run the "
-    "experiments, make the figures and draft this paper. The authors reviewed the work and are "
-    "responsible for its content.")
+    "We thank our Computer Networks course instructor for guidance on this project, and Woxsen University "
+    "for the opportunity to carry it out. We used Claude, an AI assistant, for help with the code, "
+    "experiments and writing.")
 
 APPENDIX = [
     "The functions below are copied from dnsguard/detector.py when this paper is built. The full code is at "
@@ -193,7 +197,7 @@ COMMANDS = ["python run_tests.py             # all tests",
             "python simulate.py --final      # Table II, Fig. 2 and Fig. 3",
             "python benchmark.py             # Fig. 4",
             "python protocol_checks.py       # the pass-or-fail checks",
-            "python real_check.py --report   # the real-site numbers",
+            "python live_check.py            # real sites, needs internet",
             "python make_figures.py          # the graphs",
             "python make_paper.py            # this paper (needs the IEEE sample file in reference/)"]
 

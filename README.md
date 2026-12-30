@@ -64,6 +64,10 @@ The demo runs ten events on two resolvers at once, one unprotected and one with 
 |---|---|
 | `python demo.py` | Every event on both resolvers, side by side |
 | `python dashboard.py` | The 3D project page at http://127.0.0.1:8080, and the full demo at http://127.0.0.1:8080/demo |
+| `python guard.py wikipedia.org` | Uses the internet. DNSGuard looks up any real site and explains its decision |
+| `python guard.py --random 10` | The same for ten random well-known sites |
+| `python guard.py --serve` | A real DNS server for programs on this computer, on port 53. Try `nslookup wikipedia.org 127.0.0.1` in a second terminal |
+| `python live_check.py` | Uses the internet. Measures DNSGuard on 50 real sites, about 12 minutes |
 | `python run_tests.py` | All the tests |
 | `python simulate.py --final` | The full simulation, about a minute |
 | `python benchmark.py` | The speed test, under a minute |
@@ -74,9 +78,11 @@ The demo runs ten events on two resolvers at once, one unprotected and one with 
 | `python real_check.py --report` | From that log: how often DNSGuard would re-check those sites |
 | `python make_submission.py` | Packs the last commit into `submission/` |
 
-![The project page: brass rings spin in front of the cache while forged replies break against them](docs/assets/landing.jpg)
+![The project page: four brass rings, one per signal, score a fake reply at 1.45 before it can reach the cache](docs/assets/landing.jpg)
 
-On the project page you can attack the resolver yourself. Each button sends real packets on your computer, and the 3D scene replays them 12 times slower. It works without internet.
+On the project page you can attack the resolver yourself. Each button sends real packets on your computer, and the 3D model then shows what happened, step by step. It works without internet.
+
+At http://127.0.0.1:8080/real you can type any real website. DNSGuard asks a real DNS server, scores the reply and shows its decision. You can then attack a copy of that address inside the lab.
 
 ![The demo page during a neighbour attack: the unprotected user gets the forged address, the DNSGuard user gets the real one](docs/assets/dashboard-live.jpg)
 
@@ -216,7 +222,7 @@ docs/explain.md   what each file does, in simple words
 
 ## Safety
 
-Every socket in the lab uses `127.0.0.1`, and the resolver refuses to start with any other address. The forger works only when our own resolver tells it the port and ID, so it cannot be aimed at a real one. `real_check.py` is the only program that uses the internet. It makes ordinary lookups, like a browser does, and contains no attack code.
+Every socket in the lab uses `127.0.0.1`, and the resolver refuses to start with any other address. The forger works only when our own resolver tells it the port and ID, so it cannot be aimed at a real one. Three programs use the internet: `guard.py` (also behind the page `/real`), `live_check.py` and `real_check.py`. They make ordinary lookups and contain no attack code. In the real mode the resolver refuses the forger hooks, so a fake reply can never be sent to a real site or server.
 
 ## Built on
 

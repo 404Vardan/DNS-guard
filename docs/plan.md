@@ -122,7 +122,7 @@ The note's "standards only", "detector" and "complete" setups are schemes 1, 6 a
 
 ## 3. Global constraints
 - Python 3.11+, standard library only, except `matplotlib` and the Word builder. No admin rights.
-- Every socket our code opens uses 127.0.0.1 only. `real_check.py` uses only the operating system's lookup and never imports `lab_forger.py`.
+- Every lab socket uses 127.0.0.1 only. `guard.py`, `live_check.py` and `real_check.py` make normal lookups on the internet and never import `lab_forger.py`.
 - Names use `.test`. Live addresses come from 10.0.0.0/8, and nothing connects to them.
 - Never invent, hard-code or edit a result. The rough numbers in S7 and the throwaway checks above never appear in code, README or paper.
 - The detector never sees whether a packet is forged.

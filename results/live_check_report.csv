@@ -1,0 +1,17 @@
+metric,value
+lookups,600
+failed,12
+judged,441
+normal,433
+audited,5
+held,0
+rechecked,3
+signal wrong_guesses,0
+signal new_network,3
+signal too_fast,0
+signal ttl_jump,5
+guard median_ms,24.7
+plain median_ms,24.6
+guard mean_ms,42.5
+plain mean_ms,40.6
+conflicts,0

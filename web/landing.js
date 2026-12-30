@@ -3,7 +3,8 @@ const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const beats = [...document.querySelectorAll(".beat")];
 const names = [...document.querySelectorAll("#names span")];
-const NAMED = [["cache", "gate"], ["cache", "server"], ["forger", "server"], ["gate"], ["server", "gate"], ["cache"], ["cache", "gate", "server", "forger"]];
+const ALL = ["user", "cache", "gate", "server", "forger"];
+const NAMED = [ALL, ALL, ALL, [], ALL, ALL, ALL];
 const SCHEMES = { no_protection: "No protection", count_rule: "Count rule", any_change: "Any-change rule", hold_on: "Hold-On style", always_tcp: "Always TCP", dnsguard: "DNSGuard" };
 let scene = null, saved = null, threshold = 0.6;
 
@@ -16,8 +17,6 @@ async function startScene() {
   window.dnsguardScene = scene;
   addEventListener("resize", () => { scene.resize(); follow(); });
   addEventListener("pointermove", (event) => scene.setPointer(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2));
-  // Click the opening scene to throw a fake at the rings yourself.
-  $("top").addEventListener("pointerdown", (event) => { if (!event.target.closest("a")) scene.fire(); });
   scene.setStory(chapter(), true);
   let last = performance.now();
   requestAnimationFrame(function loop(now) {
@@ -50,7 +49,7 @@ function follow() {
   const t = chapter(), paper = document.querySelector(".paper").getBoundingClientRect();
   document.body.classList.toggle("on-paper", paper.top < 40 && paper.bottom > 40);
   scene?.setStory(t);
-  if (!calm) document.querySelector(".paper").style.setProperty("--open", Math.min(1, Math.max(0, 1.15 - paper.top / innerHeight)).toFixed(3));
+  document.body.style.setProperty("--shade", Math.min(1, Math.max(0, 5.7 - t) * 2).toFixed(2));
   beats.slice(0, -1).forEach((beat, i) => {
     const away = Math.abs(t - i);  // words are gone before the next ones arrive
     beat.style.setProperty("--seen", calm ? 1 : Math.min(1, Math.max(0, (0.36 - away) / 0.14)).toFixed(3));
@@ -62,7 +61,7 @@ function placeNames() {
   const story = $("finale").getBoundingClientRect().top > innerHeight;
   for (const label of names) {
     const { x, y, seen } = scene.screenOf(label.dataset.name);
-    const wanted = story && still && seen && now > 0 && NAMED[now].includes(label.dataset.name) && x > 20 && x < innerWidth - 60 && y > 100;
+    const wanted = story && still && seen && NAMED[now].includes(label.dataset.name) && x > (innerWidth > 900 && now < 6 ? innerWidth * 0.4 : 30) && x < innerWidth - 50 && y > 90;
     label.style.opacity = wanted ? 1 : 0;
     label.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
   }
@@ -80,7 +79,7 @@ async function attack(button) {
     const state = await reply.json();
     if (!reply.ok) throw new Error(state.error);
     const { off, guard } = state.last.sides;
-    if (scene && !calm) await new Promise((done) => { $("verdict").textContent = "Replaying what DNSGuard saw…"; scene.replay(guard, null, done); });
+    if (scene && !calm) await new Promise((done) => { $("verdict").textContent = "Replaying what DNSGuard saw…"; scene.replay(guard, state.last.site, done); });
     showVerdict(off, guard, state.last);
   } catch (error) {
     $("verdict").textContent = error instanceof TypeError ? "The demo program is not running. Start python dashboard.py, then reload this page." : error.message;

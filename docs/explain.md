@@ -63,7 +63,17 @@ Open `dnsguard/resolver.py` and read the functions in this order.
 
 **`protocol_checks.py`** sends ten odd or normal replies and checks what ends up in the cache.
 
-**`real_check.py`** is the only program that uses the internet. It asks Windows for the addresses of 50 well-known sites every 10 minutes. `--report` then works out how often DNSGuard would have re-checked them. It contains no attacks.
+**`guard.py`** is DNSGuard for real websites. It uses the same resolver and detector as the lab.
+
+- It asks a public DNS server: 1.1.1.1, or 8.8.8.8 or 9.9.9.9 if that one does not answer.
+- It remembers each site's networks in `results/guard_memory.json`, so it knows them after a restart.
+- A reply that is cut short or has no address is asked again over TCP.
+- `--serve` makes it a DNS server for other programs on the same computer. IPv4 questions are scored. Other types, such as IPv6, are passed on over TCP without a score.
+- It contains no attacks, and the resolver refuses the forger in this mode.
+
+**`live_check.py`** asks for 50 real sites in 12 rounds, with and without DNSGuard, and saves how often DNSGuard raised an alarm and how long each lookup took.
+
+**`real_check.py`** only logs. It asks Windows for the addresses of 50 well-known sites every 10 minutes. `--report` then works out how often DNSGuard would have re-checked them. It contains no attacks.
 
 **`make_figures.py`** draws the five graphs, and **`make_paper.py`** builds the paper. Both read `results/`. The words of the paper are in `paper_text.py`; the numbers are filled in.
 

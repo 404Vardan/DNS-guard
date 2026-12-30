@@ -4,6 +4,7 @@ __pycache__/
 ~$*
 .superpowers/
 results/events.jsonl
+results/guard_memory.json
 
 # Files from sir, kept on our own computers only
 reference/
