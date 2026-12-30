@@ -1,4 +1,5 @@
 """A toy DNS server for the lab. It holds the REAL answers, on 127.0.0.1."""
+import random
 import socket
 import threading
 import time
@@ -45,23 +46,27 @@ class AuthServer:
             self._in_background(self._serve_tcp)
 
     def _open_sockets(self):
-        """UDP picks a free port, and TCP must get the same number."""
-        for _ in range(50):
+        """UDP and TCP need the same number.
+
+        We pick it at random. Windows hands ports out in order and reserves
+        whole blocks, so taking "the next one" can fail many times in a row.
+        """
+        for _ in range(200):
+            self.address = (LOCAL, random.randrange(10000, 65000))
             self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            self.udp.bind((LOCAL, 0))
-            self.address = self.udp.getsockname()
-            self.tcp_listener = None
-            if not self.tcp:
-                return
-            listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            self.tcp_listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             try:
-                listener.bind(self.address)
-                listener.listen(64)
-                self.tcp_listener = listener
+                self.udp.bind(self.address)
+                if self.tcp:
+                    self.tcp_listener.bind(self.address)
+                    self.tcp_listener.listen(64)
+                else:
+                    self.tcp_listener.close()
+                    self.tcp_listener = None
                 return
-            except OSError:  # that TCP port is taken, try another pair
-                listener.close()
+            except OSError:  # taken or reserved, try another number
                 self.udp.close()
+                self.tcp_listener.close()
         raise OSError("no free port pair")
 
     def stop(self):

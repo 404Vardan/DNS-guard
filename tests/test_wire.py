@@ -99,6 +99,21 @@ class DamagedPackets(unittest.TestCase):
         with self.assertRaises(WireError):
             wire.parse(header + b"\xc0\x0c\x00\x01\x00\x01")
 
+    def test_long_chain_of_pointers_is_refused(self):
+        # Following 100 hops for every record would let junk packets stall us.
+        start = wire.parse(wire.build_query(1, "a.test"))
+        self.assertEqual(start.qname, "a.test")
+        question = b"\x01a\x04test\x00\x00\x01\x00\x01"
+        chain_at = 12 + len(question) + 11
+        chain = b"\x00" + b"".join(
+            (0xC000 | (chain_at + max(0, 2 * i - 1))).to_bytes(2, "big") for i in range(100))
+        record = b"\x00" + b"\x00\x63\x00\x01" + bytes(4) + len(chain).to_bytes(2, "big") + chain
+        last = (0xC000 | (chain_at + 199)).to_bytes(2, "big")
+        address = last + b"\x00\x01\x00\x01" + bytes(4) + b"\x00\x04" + bytes(4)
+        header = b"\x00\x01\x81\x80\x00\x01\x00\x02\x00\x00\x00\x00"
+        with self.assertRaisesRegex(WireError, "pointers"):
+            wire.parse(header + question + record + address)
+
     def test_dot_inside_a_label_is_refused(self):
         # Otherwise the single label "a.test" would look like the name a.test.
         header = b"\x00\x01\x81\x80\x00\x01\x00\x00\x00\x00\x00\x00"

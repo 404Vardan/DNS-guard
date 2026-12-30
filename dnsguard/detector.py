@@ -17,7 +17,7 @@ HOLD = 1.3              # hold until 1.3 x the usual reply time
 REASONS = {
     "wrong_guesses": "wrong guesses arrived for this query",
     "new_network": "network never seen for this site",
-    "too_fast": "reply came faster than this server ever answers",
+    "too_fast": "reply came much faster than this server usually answers",
     "ttl_jump": "TTL far above anything seen for this site",
 }
 
@@ -70,6 +70,8 @@ class Detector:
         points = {name: points[name] if name in self.signals else 0 for name in SIGNALS}
         total = sum(points.values())
         reasons = [f"{REASONS[name]} ({value:.2f})" for name, value in points.items() if value]
+        if not reasons and memory.lookups < KNOWN_AFTER:
+            reasons = ["too little history for this site"]
         level = self._level(total, early and self.hold, memory.lookups)
         return Decision(total, points, reasons or ["nothing unusual"], level)
 

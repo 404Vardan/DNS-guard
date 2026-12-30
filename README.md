@@ -77,10 +77,10 @@ Every decision comes with its reasons in plain English:
 ```text
 === Single (shop.test) ===
   DNSGUARD
-    user got    : REAL 10.1.0.5 from tcp in 62 ms
+    user got    : REAL 10.1.0.5 from tcp in 52 ms
     score       : 1.46 (threshold 0.6) -> high
-    reasons     : network never seen for this site (0.96); reply came faster
-                  than this server ever answers (0.50)
+    reasons     : network never seen for this site (0.96); reply came much faster
+                  than this server usually answers (0.50)
     then        : recheck: asked over TCP before answering -> stored
 ```
 
@@ -104,6 +104,8 @@ The last row beats us. The real reply is blocked and the forged address sits in 
 
 Some other limits matter too:
 
+- A forged "no such name" for a known site gives no signal either, and blocks that site for up to 30 seconds.
+- If a server has no TCP, DNSGuard cannot check its answers, so a site that really moves there gives errors.
 - TCP makes blind forgery much harder, but it does not prove who answered. Only DNSSEC does that.
 - An attacker on the network path can interfere with TCP as well.
 - The lab assumes the attacker has already learned the query's ID and port. We test what happens after that, not how often attackers manage it.

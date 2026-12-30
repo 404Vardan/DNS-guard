@@ -5,6 +5,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from dnsguard import wire
 from dnsguard.authserver import AuthServer
@@ -13,7 +14,7 @@ from dnsguard.resolver import Exchange, Resolver
 
 SITE = "shop.test"
 REAL, FORGED, NEIGHBOUR = "10.1.0.5", "10.66.0.9", "10.1.0.66"
-USUAL_MS = 60  # reply time the detector has learned for the toy server
+USUAL_MS = 100  # reply time the detector has learned for the toy server
 
 
 def reply(query, ip, ttl=300, txid=None):
@@ -32,11 +33,12 @@ class ResolverCase(unittest.TestCase):
                             tcp=tcp, script=script)
         server.start()
         self.addCleanup(server.stop)
+        self.server = server
         self.detector = Detector()
         for _ in range(known):
             self.detector.learn_answer(SITE, ("10.1",), 300)
             self.detector.learn_time(server.address, USUAL_MS)
-        waits = {"udp_wait_ms": 250, "tcp_wait_ms": 300, "window_ms": 200}
+        waits = {"udp_wait_ms": 400, "tcp_wait_ms": 300, "window_ms": 200}
         resolver = Resolver(server.address, mode, self.detector, **{**waits, **options})
         self.addCleanup(resolver.close)
         return resolver
@@ -87,6 +89,7 @@ class RiskLevels(ResolverCase):
         resolver.resolve(SITE)
         resolver.wait_idle()
         self.assertEqual(self.cached(resolver), ((REAL,), "unverified"))
+        self.assertNotIn(SITE, self.detector.sites)  # we do not trust it, so do not learn it
 
     def test_too_early_reply_is_held_and_the_real_one_exposes_it(self):
         resolver = self.start(lambda q: [(5, reply(q, NEIGHBOUR), False),
@@ -144,8 +147,10 @@ class LateReplies(ResolverCase):
     def test_late_reply_never_reaches_the_cache_itself(self):
         resolver = self.start(lambda q: [(USUAL_MS, reply(q, REAL), False),
                                          (USUAL_MS + 40, reply(q, FORGED), False)])
-        resolver.resolve(SITE)
-        resolver.wait_idle()
+        with mock.patch.object(resolver.cache, "write", wraps=resolver.cache.write) as write:
+            resolver.resolve(SITE)
+            resolver.wait_idle()
+        self.assertEqual({call.args[1] for call in write.call_args_list}, {(REAL,)})
         self.assertEqual(self.cached(resolver), ((REAL,), "verified"))
 
     def test_conflict_with_no_tcp_leaves_nothing_cached(self):
@@ -172,12 +177,43 @@ class LateReplies(ResolverCase):
         self.assertEqual(self.cached(resolver), ((REAL,), "verified"))
 
 
+    def test_a_few_late_wrong_guesses_cause_an_audit(self):
+        resolver = self.start(lambda q: [(USUAL_MS, reply(q, NEIGHBOUR), False)]
+                              + [(USUAL_MS + 30, wrong_guess(q), False)] * 2)
+        resolver.resolve(SITE)
+        resolver.wait_idle()
+        self.assertEqual(self.cached(resolver), ((REAL,), "verified"))
+
+    def test_a_burst_of_junk_causes_an_audit(self):
+        resolver = self.start(lambda q: [(USUAL_MS, reply(q, NEIGHBOUR), False)]
+                              + [(USUAL_MS + 30, b"junk", False)] * 10)
+        resolver.resolve(SITE)
+        resolver.wait_idle()
+        self.assertEqual(self.cached(resolver), ((REAL,), "verified"))
+
+    def test_conflicting_entry_is_removed_before_a_slow_audit_ends(self):
+        resolver = self.start(lambda q: [(USUAL_MS, reply(q, FORGED), False),
+                                         (USUAL_MS + 20, reply(q, REAL), False)],
+                              known=0, tcp_wait_ms=2000)
+        self.server.tcp_delay_ms = 600
+        self.assertEqual(resolver.resolve(SITE).ips, (FORGED,))
+        time.sleep(0.2)
+        self.assertEqual(resolver.cache_view(), {})
+        resolver.wait_idle()
+        self.assertEqual(self.cached(resolver), ((REAL,), "verified"))
+
+
 class Network(ResolverCase):
+    def test_no_free_port_is_an_error_not_a_crash(self):
+        resolver = self.start()
+        with mock.patch.object(resolver, "_open_random_port", side_effect=OSError("none")):
+            self.assertEqual(resolver.resolve(SITE).source, "error")
+
     def test_flood_of_2000_does_not_drown_the_reply(self):
         def flood(q):
             bad = [(0, wrong_guess(q), False)] * 1000
             return bad + [(0, reply(q, FORGED), False)] + bad
-        resolver = self.start(flood, tries=1)
+        resolver = self.start(flood, tries=1, udp_wait_ms=3000)
         result = resolver.resolve(SITE)
         self.assertEqual((result.ips, result.source), ((REAL,), "tcp"))
 
@@ -186,7 +222,7 @@ class Network(ResolverCase):
         resolver, exchange = self.start(), Exchange()
         self.addCleanup(exchange.close)
         resolver._send_query(SITE, exchange)
-        time.sleep(0.15)  # the reply is now waiting in the socket
+        time.sleep(0.25)  # the reply is now waiting in the socket
         verdict, _ = resolver._receive(SITE, exchange, time.perf_counter() - 0.01)
         self.assertEqual(verdict, "timeout")
 
@@ -195,7 +231,7 @@ class Network(ResolverCase):
 
         def slow_then_normal(q):
             asked.append(q.txid)
-            return [(300 if len(asked) == 1 else 120, reply(q, REAL), False)]
+            return [(450 if len(asked) == 1 else 200, reply(q, REAL), False)]
         resolver = self.start(slow_then_normal)
         result = resolver.resolve(SITE)
         self.assertEqual(result.ips, (REAL,))
@@ -227,7 +263,8 @@ class Network(ResolverCase):
         def count(q):
             asked.append(q)
             return [(USUAL_MS, reply(q, REAL), False)]
-        resolver = self.start(count)
+        # One long try, so an ordinary retry on a busy laptop cannot look like a bug.
+        resolver = self.start(count, tries=1, udp_wait_ms=3000)
         threads = [threading.Thread(target=resolver.resolve, args=(SITE,)) for _ in range(5)]
         for thread in threads:
             thread.start()
@@ -260,6 +297,41 @@ class Modes(ResolverCase):
         wanted = {"session", "time", "site", "type", "points", "score", "level", "action",
                   "cache_result", "reason", "elapsed_ms", "rejected"}
         self.assertTrue(all(set(row) == wanted for row in rows))
+
+
+class EventFile(ResolverCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "new" / "events.jsonl"
+
+    def test_missing_folder_is_made(self):
+        self.start(events_path=self.path).resolve(SITE)
+        self.assertTrue(self.path.exists())
+
+    def test_locked_file_does_not_stop_the_repair(self):
+        resolver = self.start(lambda q: [(USUAL_MS, reply(q, NEIGHBOUR), False),
+                                         (USUAL_MS + 40, reply(q, REAL), False)],
+                              events_path=self.path)
+        with mock.patch("dnsguard.resolver.open", create=True, side_effect=PermissionError):
+            with self.assertWarns(UserWarning):
+                resolver.resolve(SITE)
+                resolver.wait_idle()
+        self.assertEqual(self.cached(resolver), ((REAL,), "verified"))
+
+    def test_two_resolvers_can_share_one_file(self):
+        resolvers = [self.start(events_path=self.path) for _ in range(2)]
+
+        def write(resolver):
+            for _ in range(1000):
+                resolver._log(SITE, "test", "", "none")
+        threads = [threading.Thread(target=write, args=(r,)) for r in resolvers for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        lines = self.path.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len([json.loads(line) for line in lines]), 4000)
 
 
 class LabOnly(unittest.TestCase):

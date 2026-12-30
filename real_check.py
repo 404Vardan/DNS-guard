@@ -10,7 +10,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-FILE = Path("results/real_check.csv")
+FILE = Path(__file__).parent / "results" / "real_check.csv"
 HEADER = ["time", "site", "addresses", "error"]
 ROUND_SECONDS = 600
 SITES = """
@@ -30,6 +30,17 @@ def ask_system(site):
     return sorted({item[4][0] for item in found})
 
 
+def patiently(work, sleep):
+    """OneDrive can lock a file for a moment, so try for a while."""
+    for _ in range(30):
+        try:
+            return work()
+        except OSError as problem:
+            error = problem
+            sleep(1)
+    raise error
+
+
 def prepare(path):
     """Write the header, and drop a last line that was cut off by a shutdown."""
     path.parent.mkdir(exist_ok=True)
@@ -42,21 +53,19 @@ def prepare(path):
 
 
 def add_row(path, row, sleep):
-    """OneDrive can lock the file for a moment, so try for a while."""
-    for attempt in range(30):
-        try:
-            with open(path, "a", newline="", encoding="utf-8") as file:
-                csv.writer(file, lineterminator="\n").writerow(row)
-            return
-        except PermissionError:
-            sleep(1)
-    print("could not write to", path, "- skipped one row")
+    def write():
+        with open(path, "a", newline="", encoding="utf-8") as file:
+            csv.writer(file, lineterminator="\n").writerow(row)
+    try:
+        patiently(write, sleep)
+    except OSError:
+        print("could not write to", path, "- skipped one row")
 
 
 def collect(path=FILE, sites=SITES, rounds=None, lookup=ask_system,
             sleep=time.sleep, clock=time.time):
     """Ask for every site once per round. rounds=None means until stopped."""
-    prepare(path)
+    patiently(lambda: prepare(path), sleep)
     done = 0
     while rounds is None or done < rounds:
         started = clock()

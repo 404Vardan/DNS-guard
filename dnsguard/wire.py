@@ -9,6 +9,7 @@ from dataclasses import dataclass
 A, CNAME, IN = 1, 5, 1
 SERVFAIL, NXDOMAIN = 2, 3
 HEADER = struct.Struct("!6H")
+MAX_POINTERS = 10  # per name; honest packets need one or two
 LABEL = re.compile(rb"[A-Za-z0-9_-]{1,63}")
 
 
@@ -87,13 +88,16 @@ def _unpack(layout, data, offset):
 
 def _read_name(data, offset):
     """Return (name, offset after the name). Pointers may only go backwards."""
-    labels, after, earliest = [], None, offset
+    labels, after, earliest, hops = [], None, offset, 0
     while True:
         size = _unpack("!B", data, offset)[0]
         if size >= 0xC0:
             target = _unpack("!H", data, offset)[0] & 0x3FFF
             if target >= earliest:  # going forwards could loop for ever
                 raise WireError("bad pointer")
+            hops += 1
+            if hops > MAX_POINTERS:
+                raise WireError("too many pointers")
             after = after or offset + 2
             offset = earliest = target
         elif size == 0:

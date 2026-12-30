@@ -1,4 +1,6 @@
 """Run every event on an unprotected resolver and on DNSGuard, side by side."""
+from pathlib import Path
+
 from dnsguard.scenarios import EVENTS, Lab
 
 NAMES = {"off": "UNPROTECTED", "guard": "DNSGUARD"}
@@ -39,7 +41,7 @@ def show_summary(results):
 def main():
     print("DNSGuard demo: real packets, on this computer only (127.0.0.1).")
     print("Each site starts with a made-up history of 20 lookups, except the new site.")
-    lab = Lab(events_path="results/events.jsonl")
+    lab = Lab(events_path=Path(__file__).parent / "results" / "events.jsonl")
     try:
         results = [lab.run_event(name) for name in EVENTS]
         for result in results:

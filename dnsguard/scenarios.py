@@ -12,7 +12,7 @@ from dnsguard.detector import Detector
 from dnsguard.lab_forger import LabForger
 from dnsguard.resolver import Resolver
 
-SERVER_DELAY_MS = 40
+SERVER_DELAY_MS = 100  # slow enough that a busy laptop cannot change who wins
 SHOP, VIDEO, BLOG = "shop.test", "video.test", "blog.test"
 REAL_SHOP = "10.1.0.5"
 ELSEWHERE, SAME_NETWORK = "10.66.0.9", "10.1.0.66"

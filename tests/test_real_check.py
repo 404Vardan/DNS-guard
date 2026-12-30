@@ -65,7 +65,7 @@ class RealCheckTest(unittest.TestCase):
         self.assertTrue(all(r["site"] for r in self.rows()))
 
     def test_locked_file_is_tried_again(self):
-        real_open, failures = open, [PermissionError("locked"), PermissionError("locked")]
+        real_open, failures = open, [PermissionError("locked"), OSError("sync")]
 
         def sometimes_locked(*args, **kwargs):
             if failures and "a" in args[1:2]:
@@ -74,6 +74,18 @@ class RealCheckTest(unittest.TestCase):
         with mock.patch("builtins.open", sometimes_locked):
             self.collect()
         self.assertEqual((len(self.rows()), failures), (3, []))
+
+    def test_locked_file_at_the_start_is_tried_again(self):
+        self.collect()
+        real_read, failures = Path.read_bytes, [OSError("busy")]
+
+        def busy_once(path):
+            if failures:
+                raise failures.pop()
+            return real_read(path)
+        with mock.patch.object(Path, "read_bytes", busy_once):
+            self.collect()
+        self.assertEqual(len(self.rows()), 6)
 
     def test_fifty_different_sites_and_no_attack_code(self):
         self.assertEqual(len(set(real_check.SITES)), 50)

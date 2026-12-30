@@ -97,7 +97,7 @@ def run_checks():
     return rows
 
 
-def main(path="results/protocol_checks.csv"):
+def main(path=Path(__file__).parent / "results" / "protocol_checks.csv"):
     rows = [(*row, "yes" if row[1] == row[2] else "NO") for row in run_checks()]
     with Path(path).open("w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)

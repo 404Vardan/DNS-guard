@@ -82,6 +82,9 @@ class Levels(unittest.TestCase):
         self.assertEqual(score(trained(2)).level, "low_confidence")
         self.assertEqual(score(trained(3)).level, "normal")
 
+    def test_little_known_site_says_why(self):
+        self.assertEqual(score(trained(2)).reasons, ["too little history for this site"])
+
     def test_one_wrong_guess_is_low_confidence(self):
         self.assertEqual(score(trained(), wrong=1).level, "low_confidence")
 

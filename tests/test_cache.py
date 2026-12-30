@@ -57,7 +57,12 @@ class CacheTest(unittest.TestCase):
     def test_only_write_puts_entries_in(self):
         lines = [line for path in ROOT.glob("*.py")
                  for line in path.read_text(encoding="utf-8").splitlines()]
-        self.assertEqual(sum("self._entries[" in line and "] = " in line for line in lines), 1)
+        # Reading and removing are fine. Everything else that touches _entries is a write.
+        harmless = ("_entries = {}", "_entries.get(", "_entries.pop(", "del self._entries[",
+                    "list(self._entries)")
+        writes = [line for line in lines if "_entries" in line
+                  and not any(word in line for word in harmless)]
+        self.assertEqual(len(writes), 1, writes)
         others = [p for p in ROOT.glob("*.py") if p.name != "cache.py"]
         self.assertFalse(any("_entries" in p.read_text(encoding="utf-8") for p in others))
 

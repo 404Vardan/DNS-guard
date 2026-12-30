@@ -2,6 +2,7 @@ import csv
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import protocol_checks
 from dnsguard.authserver import AuthServer
@@ -11,7 +12,7 @@ from dnsguard.resolver import Resolver
 
 SITE, REAL = "shop.test", "10.1.0.5"
 ELSEWHERE, SAME_NETWORK = "10.66.0.9", "10.1.0.66"
-DELAY_MS = 40
+DELAY_MS = 100
 
 
 class AttackCase(unittest.TestCase):
@@ -71,6 +72,11 @@ class Safety(unittest.TestCase):
         forger = LabForger("single", ELSEWHERE, lab=True)
         self.addCleanup(forger.close)
         self.assertEqual(forger.address[0], "127.0.0.1")
+        forger.sock.close()
+        forger.sock = mock.Mock()
+        forger._send_forged("shop.test", 5353, 1)
+        targets = {call.args[1] for call in forger.sock.sendto.call_args_list}
+        self.assertEqual(targets, {("127.0.0.1", 5353)})
 
 
 class ProtocolChecks(unittest.TestCase):

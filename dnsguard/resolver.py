@@ -9,7 +9,9 @@ import select
 import socket
 import threading
 import time
+import warnings
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from dnsguard import wire
 from dnsguard.cache import Cache
@@ -17,6 +19,8 @@ from dnsguard.detector import Detector, network_of
 
 LOCAL = "127.0.0.1"
 NO_NAME_TTL = 30             # seconds to remember "no such name"
+JUNK_LIMIT = 5               # this many rejected packets is a reason to audit
+FILE_LOCK = threading.Lock()  # both demo resolvers write to the same event file
 RECEIVE_BUFFER = 4 * 2**20   # room for a flood, or the real reply is lost
 
 
@@ -110,6 +114,8 @@ class Resolver:
         self.window, self.tcp_wait = window_ms / 1000, tcp_wait_ms / 1000
         self.cache = Cache()
         self.events, self.events_path = [], events_path
+        if events_path:
+            Path(events_path).parent.mkdir(parents=True, exist_ok=True)
         self.session = secrets.token_hex(4)
         self._lock = threading.Lock()  # guards the detector, events and lists below
         self._site_locks, self._watchers = {}, []
@@ -162,7 +168,10 @@ class Resolver:
         if self.mode == "always_tcp":
             return self._answer_by_tcp(site, version, None, None)
         exchange = Exchange()
-        reply = self._ask_udp(site, exchange)
+        try:
+            reply = self._ask_udp(site, exchange)
+        except OSError:  # no free port, or the system refused to send
+            reply = None
         if reply is None:
             exchange.close()
             return Result((), wire.SERVFAIL, "error")
@@ -213,28 +222,36 @@ class Resolver:
     def _watch(self, site, version, exchange, reply, decision):
         """Keep listening for one second, and audit if we are not confident."""
         audited, audit = [], None
+        rejected_before = exchange.rejected
         if decision.level != "normal":
             audit = threading.Thread(target=lambda: audited.append(
                 self._audit(site, version, reply, decision)), daemon=True)
             audit.start()
         trouble = self._listen(site, exchange, reply, time.perf_counter() + self.window)
-        rejected = exchange.rejected + exchange.wrong
         exchange.close()
+        if trouble:
+            self.cache.remove(site, version)  # at once: the audit may be slow
         if audit:
-            audit.join()
+            audit.join()  # or it could put an entry back after our repair
         if trouble:
             self._repair(site, version, reply, exchange, trouble)
             return
-        tcp_answer = audited[0] if audited else None
-        if tcp_answer:
-            self._learn(site, tcp_answer, reply)
-        else:
-            # A held time counts only if TCP confirmed the answer.
-            self._learn(site, reply, None if decision.level == "too_early" else reply)
-        if decision.level == "normal":
-            marked = self.cache.mark_clean(site, version)
-            self._log(site, "window", "one quiet second", "clean" if marked else "refused",
-                      decision=decision, rejected=rejected)
+        if not audit:
+            decision = self._score(site, reply, exchange.wrong)  # count late guesses too
+            junk = exchange.rejected - rejected_before >= JUNK_LIMIT
+            if decision.level == "normal" and not junk:
+                self._accept_clean(site, version, exchange, reply, decision)
+                return
+            audited.append(self._audit(site, version, reply, decision))
+        if audited and audited[0]:  # without TCP proof we learn nothing
+            self._learn(site, audited[0], reply)
+
+    def _accept_clean(self, site, version, exchange, reply, decision):
+        self._learn(site, reply, reply)
+        marked = self.cache.mark_clean(site, version)
+        self._log(site, "window", "nothing odd arrived afterwards",
+                  "clean" if marked else "refused", decision=decision,
+                  rejected=exchange.rejected + exchange.wrong)
 
     def _listen(self, site, exchange, reply, deadline):
         """Read late replies. They are only compared, never cached."""
@@ -261,11 +278,11 @@ class Resolver:
 
     def _repair(self, site, version, reply, exchange, trouble):
         decision = self._score(site, reply, exchange.wrong)
-        removed = self.cache.remove(site, version)
+        self.cache.remove(site, version)  # again, in case the audit stored something
         why = ("two different answers to one question" if trouble == "conflict"
                else "more wrong guesses arrived after the answer")
         self._log(site, "conflict" if trouble == "conflict" else "late_guesses",
-                  "removed the entry", "removed" if removed else "refused",
+                  "removed the entry", "removed",
                   decision=decision, reason=why, rejected=exchange.rejected + exchange.wrong)
         answer = self._ask_tcp(site)
         stored = "nothing cached"
@@ -309,14 +326,24 @@ class Resolver:
         with self._lock:
             self.events.append(event)
             if self.events_path:
-                with open(self.events_path, "a", encoding="utf-8") as file:
+                self._save(event)
+
+    def _save(self, event):
+        """OneDrive can lock the file for a moment. Never let that stop a repair."""
+        for _ in range(3):
+            try:
+                with FILE_LOCK, open(self.events_path, "a", encoding="utf-8") as file:
                     file.write(json.dumps(event) + "\n")
+                return
+            except OSError:
+                time.sleep(0.02)
+        warnings.warn(f"could not write to {self.events_path}", stacklevel=2)
 
     def _in_background(self, work, *args):
         watcher = threading.Thread(target=work, args=args, daemon=True)
-        with self._lock:
+        with self._lock:  # started inside the lock, so wait_idle never sees it half ready
             self._watchers.append(watcher)
-        watcher.start()
+            watcher.start()
 
     # ---------- packets ----------
 

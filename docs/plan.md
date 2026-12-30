@@ -36,6 +36,18 @@
 - Tests write events to a temporary folder. `results/events.jsonl` holds only real runs, each with a session number.
 - Until Phase 3, the threshold is a placeholder of 0.6. The demo output is made again after tuning.
 
+### Decided during Phase 1, after the code review
+- An answer is learned only if its entry became `clean` or TCP confirmed it. If an audit fails, nothing is learned.
+- Late wrong guesses, or 5 or more junk packets, in the listening second cause an audit before the entry is marked clean.
+- A conflicting entry is removed at once, before a slow audit ends.
+- The simulation must copy all three rules.
+
+### Known limits found so far (for the paper)
+- A silent neighbour gives no signal.
+- **Open question for the team:** a forged "no such name" for a known site also gives no signal, and blocks the site for up to 30 s.
+- A site that moves, on a server without TCP, gets errors, because the re-check cannot succeed.
+- An attacker who knows the IDs can send the *correct* address very early. TCP confirms it, so the timing signal learns a very fast time and stops helping for that server.
+
 ### From the research note, not built
 DNSSEC checking, fragment detection (its experiment E6), IP TTL checks and a stored answer list as a defence. S10b gives the reasons. All go in the paper as limits or future scope.
 
